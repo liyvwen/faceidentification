@@ -1,0 +1,23 @@
+[Unit]
+Description=Face Identification Attendance Terminal
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=@INSTALL_DIR@/bin
+ExecStart=@INSTALL_DIR@/bin/faceidentification
+# 有桌面会话用 wayland；无桌面的 kiosk 模式改成 eglfs
+Environment=QT_QPA_PLATFORM=wayland
+Environment=QT_QPA_PLATFORM_PLUGIN_PATH=/usr/lib/aarch64-linux-gnu/qt5/plugins
+Restart=always
+RestartSec=3
+StartLimitIntervalSec=0
+KillSignal=SIGTERM
+TimeoutStopSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

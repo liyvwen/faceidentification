@@ -1,0 +1,19 @@
+build/
+build-*/
+*.user
+*.user.*
+.cache/
+compile_commands.json
+
+# 模型文件体积大，不纳入版本库
+models/*.onnx
+models/*.bin
+models/*.param
+models/*.hef
+
+# 运行时数据
+*.db
+*.db-wal
+*.db-shm
+logs/
+export/
