@@ -30,8 +30,12 @@
 
 #include "app/AppConfig.h"
 #include "camera/CameraSourceBase.h"
+#ifdef Q_OS_WIN
+#include "camera/WindowsCameraSource.h"
+#else
 #include "camera/GstCameraSource.h"
 #include "camera/RpicamPipeSource.h"
+#endif
 #include "db/AttendanceDatabase.h"
 #include "db/FaceDatabase.h"
 #include "infer/InferenceWorker.h"
@@ -248,7 +252,9 @@ void MainWindow::RefreshRecentChecks()
  * 完整流程：
  * 1) 已在运行则直接返回；
  * 2) 先 StopCamera() 清掉旧对象（重启场景）；
- * 3) 按 camera/type 选择采集实现：rpicam → RpicamPipeSource，否则 → GstCameraSource；
+ * 3) 按平台选择采集实现：
+ *    Windows → WindowsCameraSource（OpenCV VideoCapture + DirectShow）；
+ *    Linux   → camera/type=rpicam 时用 RpicamPipeSource，否则用 GstCameraSource；
  * 4) 连接采集的 3 个信号（帧/错误/已打开）；
  * 5) Open() 失败则复位按钮、清空对象并返回 false；
  * 6) 启动推理线程（模型失败不影响预览，只记录 m_isModelLoaded）；
@@ -265,11 +271,16 @@ bool MainWindow::StartCamera()
     m_lastFrameMs = QDateTime::currentMSecsSinceEpoch();
 
     const CameraConfig &cameraConfigRef = AppConfig::Instance().GetCamera();
+#ifdef Q_OS_WIN
+    // Windows：没有 GStreamer / rpicam-vid，统一走 VideoCapture
+    m_cameraSourcePtr = std::make_unique<WindowsCameraSource>();
+#else
     if (cameraConfigRef.type.compare(QStringLiteral("rpicam"), Qt::CaseInsensitive) == 0) {
         m_cameraSourcePtr = std::make_unique<RpicamPipeSource>();
     } else {
         m_cameraSourcePtr = std::make_unique<GstCameraSource>();
     }
+#endif
 
     // 帧信号：默认 auto 连接，跨线程会自动变成 queued（排队回主线程）
     connect(m_cameraSourcePtr.get(), &CameraSourceBase::FrameReadySignal,

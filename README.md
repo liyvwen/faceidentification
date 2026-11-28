@@ -1,6 +1,6 @@
-# 树莓派人脸识别考勤系统
+# 树莓派 windows人脸识别考勤系统
 
-树莓派 5 + Qt 5.15 Widgets + OpenCV 的离线人脸识别考勤终端。
+树莓派 5 windows + Qt 5.15 Widgets + OpenCV 的离线人脸识别考勤终端。
 
 - 完整方案：[docs/开发方案.md](docs/开发方案.md)
 - 代码阅读指南：[docs/代码阅读指南.md](docs/代码阅读指南.md)（阅读顺序、流程图、关键数据结构与常见坑）
@@ -11,13 +11,13 @@
 
 ## 1. 环境要求
 
-| 项目 | 版本 |
-| --- | --- |
-| 硬件 | Raspberry Pi 5（4 GB 推荐，最低 2 GB）+ Camera Module 3 |
-| 系统 | Raspberry Pi OS Bookworm 64-bit |
-| Qt | 5.15.2（系统包或自编译） |
-| OpenCV | 4.10（需带 GStreamer 后端） |
-| 编译器 | GCC 12 / CMake ≥ 3.16 |
+| 项目   | 版本                                                    |
+| ------ | ------------------------------------------------------- |
+| 硬件   | Raspberry Pi 5（4 GB 推荐，最低 2 GB）+ Camera Module 3 |
+| 系统   | Raspberry Pi OS Bookworm 64-bit                         |
+| Qt     | 5.15.2（系统包或自编译）                                |
+| OpenCV | 4.10（需带 GStreamer 后端）                             |
+| 编译器 | GCC 12 / CMake ≥ 3.16                                  |
 
 ## 2. 安装依赖
 
@@ -119,60 +119,62 @@ cmake -S . -B build -DCMAKE_PREFIX_PATH=/opt/Qt5.15.2/5.15.2/gcc_64
 ./build/faceidentification --config /path/to/config.ini
 ```
 
+Windows 平台的编译与运行见 [第 9 章](#9-windows-平台编译与运行)。
+
 ## 4. 配置说明（config/config.ini）
 
-| 键 | 说明 | 默认 |
-| --- | --- | --- |
-| `camera/type` | `csi`（GStreamer libcamerasrc）/ `usb`（GStreamer v4l2src）/ `rpicam`（rpicam-vid 子进程，不依赖 GStreamer 插件） | csi |
-| `camera/width`、`height` | 采集分辨率 | 1280×720 |
-| `camera/fps` | 采集帧率 | 30 |
-| `camera/usb_index` | USB 摄像头 `/dev/videoN` 的 N | 0 |
-| `camera/rotation` | 画面旋转角度 0/90/180/270，倒装摄像头设 180 | 0 |
-| `camera/pipeline` | 直接指定 GStreamer 管道（非空则忽略以上参数） | 空 |
-| `ui/fullscreen` | 全屏模式 | false |
-| `ui/window_title` | 窗口标题 | 人脸识别考勤系统 |
-| `gate/enabled` | 人体闸门开关 | true |
-| `gate/model` | NanoDet 模型路径 | models/object_detection_nanodet_2022nov.onnx |
-| `gate/interval_frames` | 每隔多少帧检测一次人体 | 5 |
-| `gate/score_threshold` | 人体置信度阈值 | 0.35 |
-| `gate/nms_threshold` | NMS 阈值 | 0.6 |
-| `model/face_detector` | YuNet 模型路径（相对可执行文件目录） | models/face_detection_yunet_2023mar.onnx |
-| `model/input_width`、`input_height` | 网络输入尺寸 | 320×320 |
-| `model/score_threshold` | 人脸检测置信度阈值 | 0.6 |
-| `model/nms_threshold` | NMS 阈值 | 0.3 |
-| `track/iou_threshold` | 跟踪关联 IoU 阈值 | 0.3 |
-| `track/max_missed_frames` | 连续丢失多少帧后删除跟踪目标 | 15 |
-| `model/face_recognizer` | SFace 特征模型路径 | models/face_recognition_sface_2021dec.onnx |
-| `recognize/similarity_threshold` | 1:N 命中阈值（余弦） | 0.45 |
-| `recognize/margin_threshold` | Top1 与 Top2 的最小间隔 | 0.05 |
-| `recognize/vote_frames` | 单个目标最多采样帧数 | 5 |
-| `recognize/min_confirm_votes` | 确认身份所需命中票数 | 3 |
-| `recognize/interval_frames` | 每隔多少帧提取一次特征 | 5 |
-| `recognize/min_face_width` | 参与识别的最小人脸宽度 | 100 |
-| `recognize/min_blur_score` | 参与识别的最小清晰度 | 60 |
-| `database/path` | 人脸库路径 | data/faces.db |
-| `enroll/max_samples` | 每人最多采集样本数 | 5 |
-| `enroll/min_face_width` | 录入要求的最小人脸宽度 | 120 |
-| `enroll/min_blur_score` | 录入要求的最小清晰度 | 100 |
-| `enroll/duplicate_threshold` | 重复注册判定阈值 | 0.55 |
-| `attendance/dedup_minutes` | 同一人重复打卡抑制窗口（分钟） | 5 |
-| `attendance/work_start` | 上班时间 | 09:00 |
-| `attendance/work_end` | 下班时间 | 18:00 |
-| `attendance/late_grace_minutes` | 迟到宽限（分钟） | 5 |
-| `attendance/recent_count` | 主界面最近打卡条数 | 5 |
-| `liveness/enabled` | 是否启用活体防伪 | true |
-| `liveness/model` | 活体模型路径 | models/minifasnet_v2.onnx |
-| `liveness/threshold` | 真人概率阈值 | 0.6 |
-| `liveness/real_class_index` | 真人对应的模型输出下标（0/1/2） | 1 |
-| `liveness/crop_scale` | 人脸裁剪放大倍数（与训练一致） | 2.7 |
-| `liveness/retry_interval_frames` | 活体复检间隔帧数 | 10 |
-| `liveness/max_attempts` | 单目标最多复检次数 | 5 |
-| `log/directory` | 日志目录（相对可执行文件） | logs |
-| `log/level` | 日志级别 debug/info/warning/error | info |
-| `log/keep_days` | 日志保留天数 | 7 |
-| `app/watchdog_enabled` | 看门狗开关 | true |
-| `app/watchdog_timeout_seconds` | 无新帧超时（秒） | 10 |
-| `app/watchdog_max_restarts` | 连续重启上限（超过则退出等待 systemd） | 3 |
+| 键                                      | 说明                                                                                                                    | 默认                                         |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `camera/type`                         | `csi`（GStreamer libcamerasrc）/ `usb`（GStreamer v4l2src）/ `rpicam`（rpicam-vid 子进程，不依赖 GStreamer 插件） | csi                                          |
+| `camera/width`、`height`            | 采集分辨率                                                                                                              | 1280×720                                    |
+| `camera/fps`                          | 采集帧率                                                                                                                | 30                                           |
+| `camera/usb_index`                    | USB 摄像头 `/dev/videoN` 的 N                                                                                         | 0                                            |
+| `camera/rotation`                     | 画面旋转角度 0/90/180/270，倒装摄像头设 180                                                                             | 0                                            |
+| `camera/pipeline`                     | 直接指定 GStreamer 管道（非空则忽略以上参数）                                                                           | 空                                           |
+| `ui/fullscreen`                       | 全屏模式                                                                                                                | false                                        |
+| `ui/window_title`                     | 窗口标题                                                                                                                | 人脸识别考勤系统                             |
+| `gate/enabled`                        | 人体闸门开关                                                                                                            | true                                         |
+| `gate/model`                          | NanoDet 模型路径                                                                                                        | models/object_detection_nanodet_2022nov.onnx |
+| `gate/interval_frames`                | 每隔多少帧检测一次人体                                                                                                  | 5                                            |
+| `gate/score_threshold`                | 人体置信度阈值                                                                                                          | 0.35                                         |
+| `gate/nms_threshold`                  | NMS 阈值                                                                                                                | 0.6                                          |
+| `model/face_detector`                 | YuNet 模型路径（相对可执行文件目录）                                                                                    | models/face_detection_yunet_2023mar.onnx     |
+| `model/input_width`、`input_height` | 网络输入尺寸                                                                                                            | 320×320                                     |
+| `model/score_threshold`               | 人脸检测置信度阈值                                                                                                      | 0.6                                          |
+| `model/nms_threshold`                 | NMS 阈值                                                                                                                | 0.3                                          |
+| `track/iou_threshold`                 | 跟踪关联 IoU 阈值                                                                                                       | 0.3                                          |
+| `track/max_missed_frames`             | 连续丢失多少帧后删除跟踪目标                                                                                            | 15                                           |
+| `model/face_recognizer`               | SFace 特征模型路径                                                                                                      | models/face_recognition_sface_2021dec.onnx   |
+| `recognize/similarity_threshold`      | 1:N 命中阈值（余弦）                                                                                                    | 0.45                                         |
+| `recognize/margin_threshold`          | Top1 与 Top2 的最小间隔                                                                                                 | 0.05                                         |
+| `recognize/vote_frames`               | 单个目标最多采样帧数                                                                                                    | 5                                            |
+| `recognize/min_confirm_votes`         | 确认身份所需命中票数                                                                                                    | 3                                            |
+| `recognize/interval_frames`           | 每隔多少帧提取一次特征                                                                                                  | 5                                            |
+| `recognize/min_face_width`            | 参与识别的最小人脸宽度                                                                                                  | 100                                          |
+| `recognize/min_blur_score`            | 参与识别的最小清晰度                                                                                                    | 60                                           |
+| `database/path`                       | 人脸库路径                                                                                                              | data/faces.db                                |
+| `enroll/max_samples`                  | 每人最多采集样本数                                                                                                      | 5                                            |
+| `enroll/min_face_width`               | 录入要求的最小人脸宽度                                                                                                  | 120                                          |
+| `enroll/min_blur_score`               | 录入要求的最小清晰度                                                                                                    | 100                                          |
+| `enroll/duplicate_threshold`          | 重复注册判定阈值                                                                                                        | 0.55                                         |
+| `attendance/dedup_minutes`            | 同一人重复打卡抑制窗口（分钟）                                                                                          | 5                                            |
+| `attendance/work_start`               | 上班时间                                                                                                                | 09:00                                        |
+| `attendance/work_end`                 | 下班时间                                                                                                                | 18:00                                        |
+| `attendance/late_grace_minutes`       | 迟到宽限（分钟）                                                                                                        | 5                                            |
+| `attendance/recent_count`             | 主界面最近打卡条数                                                                                                      | 5                                            |
+| `liveness/enabled`                    | 是否启用活体防伪                                                                                                        | true                                         |
+| `liveness/model`                      | 活体模型路径                                                                                                            | models/minifasnet_v2.onnx                    |
+| `liveness/threshold`                  | 真人概率阈值                                                                                                            | 0.6                                          |
+| `liveness/real_class_index`           | 真人对应的模型输出下标（0/1/2）                                                                                         | 1                                            |
+| `liveness/crop_scale`                 | 人脸裁剪放大倍数（与训练一致）                                                                                          | 2.7                                          |
+| `liveness/retry_interval_frames`      | 活体复检间隔帧数                                                                                                        | 10                                           |
+| `liveness/max_attempts`               | 单目标最多复检次数                                                                                                      | 5                                            |
+| `log/directory`                       | 日志目录（相对可执行文件）                                                                                              | logs                                         |
+| `log/level`                           | 日志级别 debug/info/warning/error                                                                                       | info                                         |
+| `log/keep_days`                       | 日志保留天数                                                                                                            | 7                                            |
+| `app/watchdog_enabled`                | 看门狗开关                                                                                                              | true                                         |
+| `app/watchdog_timeout_seconds`        | 无新帧超时（秒）                                                                                                        | 10                                           |
+| `app/watchdog_max_restarts`           | 连续重启上限（超过则退出等待 systemd）                                                                                  | 3                                            |
 
 ### 4.1 人员录入与识别
 
@@ -262,14 +264,14 @@ journalctl -u faceidentification -f
 
 主要 `objectName` 约定（需要在 QSS 里定制时使用）：
 
-| 控件 | objectName | 用途 |
-| --- | --- | --- |
-| 主窗口控制栏 | `controlBar` | 底部按钮条背景 |
-| 状态/人数标签 | `statusLabel` / `personCountLabel` | 运行状态、已登记人数 |
-| 最近打卡列表 | `recentList` | 主界面底部列表 |
-| 主要按钮 | `startCameraButton` / `captureButton` / `saveButton` / `exportButton` | 绿色主色 |
-| 危险按钮 | `deleteButton` / `clearFeaturesButton` | 红色系 |
-| 提示标签 | `hintLabel` / `summaryLabel` / `rosterSummary` / `selectedLabel` | 次级文字颜色 |
+| 控件          | objectName                                                                    | 用途                 |
+| ------------- | ----------------------------------------------------------------------------- | -------------------- |
+| 主窗口控制栏  | `controlBar`                                                                | 底部按钮条背景       |
+| 状态/人数标签 | `statusLabel` / `personCountLabel`                                        | 运行状态、已登记人数 |
+| 最近打卡列表  | `recentList`                                                                | 主界面底部列表       |
+| 主要按钮      | `startCameraButton` / `captureButton` / `saveButton` / `exportButton` | 绿色主色             |
+| 危险按钮      | `deleteButton` / `clearFeaturesButton`                                    | 红色系               |
+| 提示标签      | `hintLabel` / `summaryLabel` / `rosterSummary` / `selectedLabel`      | 次级文字颜色         |
 
 ## 5. 常见问题
 
@@ -358,25 +360,88 @@ faceidentification/
 
 ## 7. 路线图
 
-| 阶段 | 内容 | 状态 |
-| --- | --- | --- |
-| M0 | 工程骨架、配置、CMake | ✅ 完成 |
-| M1 | GStreamer 采集 + Widgets 显示 + FPS | ✅ 完成 |
-| M2 | YuNet 人脸检测 + IoU 跟踪 | ✅ 完成 |
-| M3 | SFace 特征 + SQLite 人脸库 + 录入 | ✅ 完成 |
-| M4 | NanoDet 人体闸门 + 性能调优 | ✅ 完成 |
-| M5 | 工程化（日志、自启、看门狗） | ✅ 完成 |
-| M7 | 考勤模块（打卡、班次、导出） | ✅ 完成 |
-| M8 | 千人级录入工作流 | ✅ 完成 |
-| M9 | MiniFASNet 活体防伪 | ✅ 完成 |
+| 阶段 | 内容                                | 状态    |
+| ---- | ----------------------------------- | ------- |
+| M0   | 工程骨架、配置、CMake               | ✅ 完成 |
+| M1   | GStreamer 采集 + Widgets 显示 + FPS | ✅ 完成 |
+| M2   | YuNet 人脸检测 + IoU 跟踪           | ✅ 完成 |
+| M3   | SFace 特征 + SQLite 人脸库 + 录入   | ✅ 完成 |
+| M4   | NanoDet 人体闸门 + 性能调优         | ✅ 完成 |
+| M5   | 工程化（日志、自启、看门狗）        | ✅ 完成 |
+| M7   | 考勤模块（打卡、班次、导出）        | ✅ 完成 |
+| M8   | 千人级录入工作流                    | ✅ 完成 |
+| M9   | MiniFASNet 活体防伪                 | ✅ 完成 |
 
 开发顺序按方案 M0 → M1 → M2 → M3 → M7 → M8 → M4 → M9 → M5，每完成一个阶段先上树莓派实测，再做下一阶段。
 
 ## 8. 开发环境建议
 
-在 Windows 上编辑代码时，VSCode 的 clangd / C++ 插件会因为找不到 Qt 与 OpenCV 头文件而大面积报红，**这不是代码错误**（本机没有 Linux 版的 Qt/OpenCV 头文件）。推荐：
+工程现在同时支持 Linux（树莓派）与 Windows 两套构建。Windows 本地能编译运行时，直接用本地构建即可，clangd 会读取构建目录里的 `compile_commands.json`：
 
-1. **Remote-SSH（推荐）**：VSCode 直连树莓派打开工程，先执行一次 CMake 构建，生成 `build/compile_commands.json`，clangd 会自动识别所有头文件；
+- Windows 构建目录：`build-win/compile_commands.json`
+- 树莓派构建目录：`build/compile_commands.json`
+
+若只想在 Windows 上编辑、在树莓派上运行，也可以：
+
+1. **Remote-SSH**：VSCode 直连树莓派打开工程，先执行一次 CMake 构建，生成 `build/compile_commands.json`，clangd 会自动识别所有头文件；
 2. 本地编辑 + `rsync` 同步到树莓派编译运行。
 
 CMake 已开启 `CMAKE_EXPORT_COMPILE_COMMANDS`，构建一次即可被 clangd / ccls 使用。
+
+## 9. Windows 平台编译与运行
+
+### 9.1 环境
+
+| 项       | 取值                                                                      |
+| -------- | ------------------------------------------------------------------------- |
+| Qt       | 5.15.2 `mingw81_64`（含 Core / Gui / Widgets / Sql）                    |
+| 编译器   | MinGW GCC 13.1.0（Qt 自带 `Tools/mingw1310_64`，**不使用 MSVC**） |
+| 构建工具 | Qt 自带 `Tools/CMake_64` + `Tools/Ninja`                              |
+| OpenCV   | 4.10.0 MinGW 包，安装在 `D:/soft/opencv/install`                        |
+
+CMake 在 `WIN32` 下自动做三件事：
+
+1. `find_package(OpenCV REQUIRED PATHS D:/soft/opencv/install)`（可用 `-DOpenCV_DIR=...` 覆盖）；
+2. 排除 `GstCameraSource` / `RpicamPipeSource`（Windows 没有 GStreamer / rpicam-vid）；
+3. 只编译 `src/camera/WindowsCameraSource.cpp`（OpenCV `VideoCapture`，按 DirectShow → Media Foundation → 自动 的顺序打开）。
+
+### 9.2 构建
+
+```bash
+cmake -S . -B build-win -G Ninja -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH=D:/soft/Qt/Qt5.12/5.15.2/mingw81_64 \
+  -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+cmake --build build-win -j8
+```
+
+构建后会自动把 `config/`、`models/` 复制到 `build-win/`，产物是 `build-win/faceidentification.exe`。
+
+### 9.3 运行
+
+Qt 与 OpenCV 的 DLL 需要出现在 `PATH` 里，**顺序为：MinGW 运行时 → Qt → OpenCV**：
+
+```bash
+PATH="/d/soft/Qt/Qt5.12/Tools/mingw1310_64/bin:/d/soft/Qt/Qt5.12/5.15.2/mingw81_64/bin:/d/soft/opencv/install/x64/mingw/bin:$PATH" \
+  ./build-win/faceidentification.exe --config build-win/config/config-win.ini
+```
+
+`config/config-win.ini` 与 `config.ini` 的区别只有 `[camera]`：`usb_index=0`（内置摄像头）、`rotation=0`；`type` 在 Windows 下不参与选择。
+
+### 9.4 Windows 下的差异与限制
+
+| 项                | 说明                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------------- |
+| 采集              | 只有 `WindowsCameraSource`，`camera/type`、`pipeline`、`mjpeg_quality` 均不生效 |
+| 旋转              | `camera/rotation` 仍生效（例如外接摄像头倒装可设 180）                                |
+| systemd / SIGTERM | 不适用；看门狗连续失败仍会 `exit(2)`，桌面演示可设 `watchdog_enabled=false`         |
+| 日志              | 与 Linux 相同，写在可执行文件旁的 `logs/`                                             |
+| 数据库            | 与 Linux 相同，`data/faces.db`（SQLite），可在两个平台间拷贝                          |
+
+### 9.5 摄像头打不开的排查
+
+本机 OpenCV 4.10 MinGW 包**没有** MSMF 插件（`opencv_videoio_msmf4100_64.dll` 不在 `bin/` 中），所以实际走的是 DirectShow 后端。若日志提示打开失败：
+
+1. 系统设置 → 隐私 → 摄像头：打开「允许桌面应用访问你的摄像头」；
+2. 部分 Lenovo 机型有摄像头隐私开关/热键（如 Fn+F4、Fn+F9）或 BIOS 里关闭了摄像头——此时设备管理器显示正常，但任何程序打开都会得到 `E_ACCESSDENIED`；
+3. 关闭可能占用摄像头的程序（微信、钉钉、浏览器、Windows 相机）；
+4. 换 `camera/usb_index`（0/1/2…）试外接或 IR 摄像头。

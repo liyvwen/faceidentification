@@ -17,6 +17,9 @@ endif()
 
 if (CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
     add_compile_options(-O3 -mcpu=cortex-a76 -Wall -Wextra)
+elseif (WIN32)
+    # Windows（MinGW GCC 13.1）：不做 ARM 优化
+    add_compile_options(-O2 -Wall -Wextra)
 else()
     add_compile_options(-O3 -Wall -Wextra)
 endif()
@@ -26,7 +29,15 @@ if (CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
 endif()
 
 find_package(Qt5 5.15 REQUIRED COMPONENTS Core Gui Widgets Sql)
-find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs videoio objdetect dnn)
+
+if (WIN32)
+    # Windows：使用开发机上的固定 OpenCV 路径（可用 -DOpenCV_DIR=... 覆盖）
+    find_package(OpenCV REQUIRED
+        COMPONENTS core imgproc imgcodecs videoio objdetect dnn
+        PATHS D:/soft/opencv/install)
+else()
+    find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs videoio objdetect dnn)
+endif()
 
 if (OpenCV_VERSION VERSION_LESS 4.5.4)
     message(FATAL_ERROR "需要 OpenCV >= 4.5.4（FaceDetectorYN / FaceRecognizerSF），当前 ${OpenCV_VERSION}")
@@ -38,6 +49,18 @@ file(GLOB_RECURSE project_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}
 file(GLOB_RECURSE project_headers CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.h")
 file(GLOB_RECURSE project_forms CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/*.ui")
 file(GLOB_RECURSE project_resources CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/resources/*.qrc")
+
+if (WIN32)
+    # Windows 没有 GStreamer / rpicam-vid，改用 DirectShow 采集
+    list(FILTER project_sources EXCLUDE REGEX "src/camera/GstCameraSource.cpp")
+    list(FILTER project_sources EXCLUDE REGEX "src/camera/RpicamPipeSource.cpp")
+    list(FILTER project_headers EXCLUDE REGEX "src/camera/GstCameraSource.h")
+    list(FILTER project_headers EXCLUDE REGEX "src/camera/RpicamPipeSource.h")
+else()
+    # Linux 不使用 DirectShow 采集
+    list(FILTER project_sources EXCLUDE REGEX "src/camera/WindowsCameraSource.cpp")
+    list(FILTER project_headers EXCLUDE REGEX "src/camera/WindowsCameraSource.h")
+endif()
 
 target_sources(${PROJECT_NAME} PRIVATE
     ${project_sources}

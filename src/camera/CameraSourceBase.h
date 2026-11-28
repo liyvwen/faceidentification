@@ -2,8 +2,8 @@
  * @file CameraSourceBase.h
  * @brief 摄像头采集源抽象基类
  *
- * 阅读提示：采集模块只有两个实现（GstCameraSource / RpicamPipeSource），
- * 它们都继承本类。基类把两种完全不同的取流方式统一成同一套接口：
+ * 阅读提示：采集模块有三个实现（GstCameraSource / RpicamPipeSource / WindowsCameraSource），
+ * 它们都继承本类。基类把完全不同的取流方式统一成同一套接口：
  * "Open 打开 → 线程里循环读帧 → 每帧同时投递给 UI 和推理线程 → Stop 停止"。
  *
  * 数据是怎么流的（很重要）：

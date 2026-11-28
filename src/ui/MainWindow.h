@@ -175,7 +175,7 @@ private:
     BatchEnrollDialog * m_batchEnrollDialogPtr = nullptr; ///< 当前打开的批量录入窗口
 
     // ---- 各模块对象（unique_ptr 明确所有权）----
-    std::unique_ptr<CameraSourceBase> m_cameraSourcePtr;   ///< 采集线程（Gst 或 Rpicam）
+    std::unique_ptr<CameraSourceBase> m_cameraSourcePtr;   ///< 采集线程（Gst / Rpicam / Windows）
     std::unique_ptr<InferenceWorker> m_inferenceWorkerPtr; ///< 推理线程
     std::unique_ptr<FaceDatabase> m_databasePtr;           ///< 人脸库（可为空：打开失败时）
     std::unique_ptr<AttendanceDatabase> m_attendanceDbPtr; ///< 考勤库（可为空）
