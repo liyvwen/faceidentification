@@ -98,30 +98,35 @@ void MainWindow::InitUi()
 
     // 最近打卡列表
     m_recentListPtr = new QListWidget(centralWidgetPtr);
+    m_recentListPtr->setObjectName(QStringLiteral("recentList"));
     m_recentListPtr->setFixedHeight(112);
     m_recentListPtr->setFocusPolicy(Qt::NoFocus);
-    m_recentListPtr->setStyleSheet(
-        QStringLiteral("QListWidget { background-color:#14171c; color:#d0d0d0; "
-                       "border:none; padding:4px 12px; }"));
     mainLayoutPtr->addWidget(m_recentListPtr, 0);
 
     auto *controlBarPtr = new QWidget(centralWidgetPtr);
-    controlBarPtr->setStyleSheet(QStringLiteral("background-color:#1c1f24;"));
+    controlBarPtr->setObjectName(QStringLiteral("controlBar"));
     auto *controlLayoutPtr = new QHBoxLayout(controlBarPtr);
     controlLayoutPtr->setContentsMargins(12, 8, 12, 8);
     controlLayoutPtr->setSpacing(12);
 
     m_startCameraButtonPtr = new QPushButton(QStringLiteral("启动"), controlBarPtr);
+    m_startCameraButtonPtr->setObjectName(QStringLiteral("startCameraButton"));
     m_stopCameraButtonPtr = new QPushButton(QStringLiteral("停止"), controlBarPtr);
+    m_stopCameraButtonPtr->setObjectName(QStringLiteral("stopCameraButton"));
     m_restartCameraButtonPtr = new QPushButton(QStringLiteral("重启摄像头"), controlBarPtr);
+    m_restartCameraButtonPtr->setObjectName(QStringLiteral("restartCameraButton"));
     m_enrollButtonPtr = new QPushButton(QStringLiteral("人员录入"), controlBarPtr);
+    m_enrollButtonPtr->setObjectName(QStringLiteral("enrollButton"));
     m_batchEnrollButtonPtr = new QPushButton(QStringLiteral("批量录入"), controlBarPtr);
+    m_batchEnrollButtonPtr->setObjectName(QStringLiteral("batchEnrollButton"));
     m_personManagerButtonPtr = new QPushButton(QStringLiteral("人员管理"), controlBarPtr);
+    m_personManagerButtonPtr->setObjectName(QStringLiteral("personManagerButton"));
     m_attendanceButtonPtr = new QPushButton(QStringLiteral("考勤记录"), controlBarPtr);
+    m_attendanceButtonPtr->setObjectName(QStringLiteral("attendanceButton"));
     m_statusLabelPtr = new QLabel(QStringLiteral("未启动"), controlBarPtr);
-    m_statusLabelPtr->setStyleSheet(QStringLiteral("color:#c8c8c8;"));
+    m_statusLabelPtr->setObjectName(QStringLiteral("statusLabel"));
     m_personCountLabelPtr = new QLabel(QStringLiteral("已登记 0 人"), controlBarPtr);
-    m_personCountLabelPtr->setStyleSheet(QStringLiteral("color:#9fd8a8;"));
+    m_personCountLabelPtr->setObjectName(QStringLiteral("personCountLabel"));
 
     m_startCameraButtonPtr->setMinimumWidth(88);
     m_stopCameraButtonPtr->setMinimumWidth(88);

@@ -67,8 +67,6 @@ void AttendanceDialog::InitUi()
     m_uiPtr->fromDateEdit->setDate(QDate::currentDate());
     m_uiPtr->toDateEdit->setDate(QDate::currentDate());
 
-    m_uiPtr->summaryLabel->setStyleSheet(QStringLiteral("color:#666;"));
-
     connect(m_uiPtr->refreshButton, &QPushButton::clicked,
             this, &AttendanceDialog::Click_refreshButton);
     connect(m_uiPtr->exportButton, &QPushButton::clicked,

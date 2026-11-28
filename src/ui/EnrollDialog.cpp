@@ -97,8 +97,6 @@ EnrollDialog::~EnrollDialog()
  */
 void EnrollDialog::InitUi()
 {
-    m_uiPtr->hintLabel->setStyleSheet(QStringLiteral("color:#c8c8c8;"));
-
     connect(m_uiPtr->captureButton, &QPushButton::clicked,
             this, &EnrollDialog::Click_captureSampleButton);
     connect(m_uiPtr->removeButton, &QPushButton::clicked,

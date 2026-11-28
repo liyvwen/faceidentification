@@ -252,6 +252,25 @@ journalctl -u faceidentification -f
 
 > 注意：闸门本身有开销（416 输入约几十毫秒/次），在人一直站在镜头前的考勤场景收益有限；它的价值主要在**无人值守或人流稀疏**时降低功耗与温度。
 
+### 4.7 界面样式（QSS）
+
+界面统一为深色主题，样式集中在 `resources/style.qss`，编译时通过 `resources/resources.qrc` 嵌入程序，`main.cpp` 启动时加载可见。
+
+- 基础风格：`Fusion` + 深色调色板（`main.cpp` 的 `BuildDarkPalette()`），保证 QSS 覆盖不到的控件（下拉箭头、微调按钮、复选框勾选、日历弹窗）也保持深色；
+- 通用样式用父类选择器（`QPushButton`、`QLineEdit`、`QTableView` 等），个别控件用 `objectName` 覆盖；
+- 代码与 `.ui` 里**不再零散写 `setStyleSheet`**，改配色只改 `style.qss` 一处。
+
+主要 `objectName` 约定（需要在 QSS 里定制时使用）：
+
+| 控件 | objectName | 用途 |
+| --- | --- | --- |
+| 主窗口控制栏 | `controlBar` | 底部按钮条背景 |
+| 状态/人数标签 | `statusLabel` / `personCountLabel` | 运行状态、已登记人数 |
+| 最近打卡列表 | `recentList` | 主界面底部列表 |
+| 主要按钮 | `startCameraButton` / `captureButton` / `saveButton` / `exportButton` | 绿色主色 |
+| 危险按钮 | `deleteButton` / `clearFeaturesButton` | 红色系 |
+| 提示标签 | `hintLabel` / `summaryLabel` / `rosterSummary` / `selectedLabel` | 次级文字颜色 |
+
 ## 5. 常见问题
 
 ### 5.1 打开失败：`cv::VideoCapture` 返回 false

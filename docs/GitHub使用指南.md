@@ -7,12 +7,12 @@
 
 ## 0. 先理解四个地方
 
-| 名称 | 说明 |
-| --- | --- |
-| 工作区 | 你正在编辑的文件（`d:\product\faceidentification`） |
-| 暂存区 | 执行 `git add` 后，文件进入"待提交清单" |
+| 名称     | 说明                                                                   |
+| -------- | ---------------------------------------------------------------------- |
+| 工作区   | 你正在编辑的文件（`d:\product\faceidentification`）                  |
+| 暂存区   | 执行 `git add` 后，文件进入"待提交清单"                              |
 | 本地仓库 | 执行 `git commit` 后，改动成为一个**版本**（历史记录存在本机） |
-| 远端仓库 | 执行 `git push` 后，版本才真正上传到 GitHub |
+| 远端仓库 | 执行 `git push` 后，版本才真正上传到 GitHub                          |
 
 一句话记：**add 是装车，commit 是存档，push 是发货**。只 add 不 commit，GitHub 上什么都不会变。
 
@@ -256,17 +256,17 @@ git push origin main
 
 ## 7. 常见问题
 
-| 现象 | 原因 | 处理 |
-| --- | --- | --- |
-| `Everything up-to-date` | 只做了 `git add`，没有 `git commit`，本地没产生新版本 | 先 `git commit`，再 `git push`；用 `git log --oneline -3` 确认 |
-| 满屏 `LF will be replaced by CRLF` | Windows 下 `core.autocrlf=true` 的正常提示 | 无害，不影响提交内容，忽略即可 |
-| 某个文件一直显示 `M`，但 `git diff` 为空 | 文件在共享目录/同步工具中，时间戳被反复刷新 | 内容其实没变；`git add` 该文件刷新缓存即可，或直接忽略 |
-| `push rejected (fetch first)` | 远端有别人/别处的新提交 | `git pull --rebase origin main` 后再 `git push` |
-| 推送 403 / 认证失败 | 用了账号密码而不是 Token | 改用 PAT 或 SSH |
-| 提交后发现说明写错 | 尚未 push | `git commit --amend -F commit_msg.txt` |
-| 撤销最近一次提交（保留改动） | 尚未 push | `git reset --soft HEAD~1` |
-| 撤销暂存（还没 commit） | — | `git restore --staged <文件>` |
-| 丢弃未提交的修改 | — | `git restore <文件>`（**不可恢复，谨慎**） |
+| 现象                                         | 原因                                                      | 处理                                                                 |
+| -------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------- |
+| `Everything up-to-date`                    | 只做了 `git add`，没有 `git commit`，本地没产生新版本 | 先 `git commit`，再 `git push`；用 `git log --oneline -3` 确认 |
+| 满屏 `LF will be replaced by CRLF`         | Windows 下 `core.autocrlf=true` 的正常提示              | 无害，不影响提交内容，忽略即可                                       |
+| 某个文件一直显示 `M`，但 `git diff` 为空 | 文件在共享目录/同步工具中，时间戳被反复刷新               | 内容其实没变；`git add` 该文件刷新缓存即可，或直接忽略             |
+| `push rejected (fetch first)`              | 远端有别人/别处的新提交                                   | `git pull --rebase origin main` 后再 `git push`                  |
+| 推送 403 / 认证失败                          | 用了账号密码而不是 Token                                  | 改用 PAT 或 SSH                                                      |
+| 提交后发现说明写错                           | 尚未 push                                                 | `git commit --amend -F commit_msg.txt`                             |
+| 撤销最近一次提交（保留改动）                 | 尚未 push                                                 | `git reset --soft HEAD~1`                                          |
+| 撤销暂存（还没 commit）                      | —                                                        | `git restore --staged <文件>`                                      |
+| 丢弃未提交的修改                             | —                                                        | `git restore <文件>`（**不可恢复，谨慎**）                   |
 
 ---
 

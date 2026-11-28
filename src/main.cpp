@@ -7,17 +7,53 @@
  */
 
 #include <QApplication>
+#include <QColor>
 #include <QCommandLineOption>
 #include <QCommandLineParser>
 #include <QDebug>
 #include <QDir>
+#include <QFile>
+#include <QPalette>
 #include <QStringList>
+#include <QStyleFactory>
 
 #include "app/AppConfig.h"
 #include "app/Logger.h"
 #include "app/StartupCheck.h"
 #include "infer/FaceTypes.h"
 #include "ui/MainWindow.h"
+
+namespace
+{
+/**
+ * @brief 深色调色板
+ *
+ * QSS 覆盖不到的控件（下拉箭头、微调按钮、复选框勾选标记、日历弹窗等）
+ * 由 Fusion 风格按调色板绘制，这里给出与 style.qss 一致的深色取值。
+ */
+QPalette BuildDarkPalette()
+{
+    QPalette palette;
+    palette.setColor(QPalette::Window, QColor(27, 30, 36));
+    palette.setColor(QPalette::WindowText, QColor(215, 219, 224));
+    palette.setColor(QPalette::Base, QColor(31, 35, 41));
+    palette.setColor(QPalette::AlternateBase, QColor(35, 40, 48));
+    palette.setColor(QPalette::Text, QColor(215, 219, 224));
+    palette.setColor(QPalette::Button, QColor(42, 47, 55));
+    palette.setColor(QPalette::ButtonText, QColor(215, 219, 224));
+    palette.setColor(QPalette::BrightText, QColor(255, 255, 255));
+    palette.setColor(QPalette::Highlight, QColor(49, 72, 94));
+    palette.setColor(QPalette::HighlightedText, QColor(255, 255, 255));
+    palette.setColor(QPalette::ToolTipBase, QColor(42, 47, 55));
+    palette.setColor(QPalette::ToolTipText, QColor(227, 231, 236));
+    palette.setColor(QPalette::PlaceholderText, QColor(130, 138, 148));
+
+    palette.setColor(QPalette::Disabled, QPalette::Text, QColor(107, 114, 128));
+    palette.setColor(QPalette::Disabled, QPalette::WindowText, QColor(107, 114, 128));
+    palette.setColor(QPalette::Disabled, QPalette::ButtonText, QColor(107, 114, 128));
+    return palette;
+}
+}
 
 int main(int argc, char *argv[])
 {
@@ -31,6 +67,18 @@ int main(int argc, char *argv[])
 
     // 3) 先装日志处理器：后续任何一步失败都能留下日志
     Logger::Install();
+
+    // 3.5) 统一界面风格：Fusion 风格 + 深色调色板 + 全局 QSS（resources/style.qss）
+    QApplication::setStyle(QStyleFactory::create(QStringLiteral("Fusion")));
+    QApplication::setPalette(BuildDarkPalette());
+
+    QFile styleFile(QStringLiteral(":/style.qss"));
+    if (styleFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        app.setStyleSheet(QString::fromUtf8(styleFile.readAll()));
+        styleFile.close();
+    } else {
+        qWarning().noquote() << "样式表加载失败: :/style.qss";
+    }
 
     // 4) 解析命令行，只支持 --config/-c 指定配置文件
     QCommandLineParser parser;

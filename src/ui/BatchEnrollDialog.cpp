@@ -119,10 +119,6 @@ void BatchEnrollDialog::InitUi()
     m_uiPtr->rosterTable->horizontalHeader()->setStretchLastSection(true);
     m_uiPtr->rosterTable->verticalHeader()->setVisible(false);
 
-    m_uiPtr->rosterSummary->setStyleSheet(QStringLiteral("color:#666;"));
-    m_uiPtr->selectedLabel->setStyleSheet(QStringLiteral("color:#2a6;"));
-    m_uiPtr->hintLabel->setStyleSheet(QStringLiteral("color:#666;"));
-
     m_uiPtr->splitter->setStretchFactor(0, 0);
     m_uiPtr->splitter->setStretchFactor(1, 1);
     m_uiPtr->splitter->setSizes({360, 760});

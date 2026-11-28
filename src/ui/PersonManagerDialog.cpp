@@ -96,8 +96,6 @@ void PersonManagerDialog::InitUi()
     m_uiPtr->table->horizontalHeader()->setStretchLastSection(true);
     m_uiPtr->table->verticalHeader()->setVisible(false);
 
-    m_uiPtr->summaryLabel->setStyleSheet(QStringLiteral("color:#666;"));
-
     connect(m_uiPtr->refreshButton, &QPushButton::clicked,
             this, &PersonManagerDialog::Click_refreshButton);
     connect(m_uiPtr->editButton, &QPushButton::clicked,
