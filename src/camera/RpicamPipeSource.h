@@ -72,8 +72,9 @@ private:
      * @brief 解码一帧 JPEG 并投递到帧信箱与 UI
      * @param jpegRef 一帧完整的 JPEG 字节
      *
-     * 解码失败（半帧/坏帧）直接丢弃；成功则转 QImage、深拷贝、旋转，
+     * 解码失败（半帧/坏帧）直接丢弃；成功则转 QImage、深拷贝、按需旋转，
      * 然后和 GStreamer 采集源一样走"信箱 + 信号"双路分发。
+     * 注意：180° 倒装已由 rpicam-vid 的 --hflip --vflip 完成，这里不再重复旋转。
      */
     void EmitFrame(const QByteArray &jpegRef);
 

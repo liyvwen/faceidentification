@@ -172,10 +172,12 @@ private:
 
     FrameMailbox *m_mailboxPtr = nullptr;    ///< 帧来源（采集线程写入）
     FaceDatabase *m_databasePtr = nullptr;   ///< 人脸库（只读内存缓存）
+    
+    PersonDetector m_personDetector;         ///< NanoDet 人体闸门
     FaceDetector m_faceDetector;             ///< YuNet 人脸检测
     FaceRecognizer m_faceRecognizer;         ///< SFace 特征提取
     LivenessDetector m_livenessDetector;     ///< MiniFASNet 活体
-    PersonDetector m_personDetector;         ///< NanoDet 人体闸门
+    
     IouTracker m_tracker;                    ///< IoU 跟踪，给每张脸稳定 trackId
     std::map<int, TrackRecognition> m_recognitions; ///< trackId → 识别状态
     bool m_isRecognitionEnabled = false;     ///< 特征模型 + 人脸库都就绪时才为 true

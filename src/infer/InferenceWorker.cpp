@@ -215,6 +215,7 @@ void InferenceWorker::run()
 
     while (m_isRunning) {
         QImage image;
+        //拿取新的图片 没有就休眠20ms
         if (!m_mailboxPtr->Take(image, MAILBOX_WAIT_MS)) {
             QThread::msleep(IDLE_SLEEP_MS);
             continue;
@@ -237,6 +238,7 @@ void InferenceWorker::run()
         if (m_isGateEnabled) {
             ++m_frameCounter;
             if ((m_frameCounter % m_gateIntervalFrames) == 0) {
+                //判断有几个人
                 const int personCount = m_personDetector.CountPersons(frame);
                 const bool hasPerson = personCount > 0;
                 if (hasPerson != m_hasPersonInFrame) {
@@ -251,15 +253,19 @@ void InferenceWorker::run()
                 const auto endTime = std::chrono::steady_clock::now();
                 result.processMs =
                     std::chrono::duration<double, std::milli>(endTime - startTime).count();
+                    //没有人在画面 直接发出结果 不做一下处理
                 emit ResultSignal(result);
                 continue;
             }
         }
 
         // ---- 人脸检测 + 跟踪 ----
+        //识别图片中的人脸
+        //得到脸部信息
         std::vector<FaceBox> faces = m_faceDetector.Detect(frame);
+        //给画面里每一张脸发一个编号，并且让这个编号在连续多帧里保持不变——这样后面的代码才知道「刚才那一帧和这一帧是同一个人
         m_tracker.Update(faces);   // 会把 trackId 回填到每个 FaceBox
-
+        // 识别需要"特征模型 + 人脸库"同时就绪
         if (hasRecognition) {
             BuildResultWithRecognition(frame, faces, result, result.timestampMs);
             CleanupRecognitions(faces, result.timestampMs);
@@ -309,12 +315,16 @@ void InferenceWorker::BuildResultWithRecognition(const cv::Mat &frameRef,
                                                  DetectionResult &resultRef,
                                                  qint64 nowMs)
 {
+    // 人脸识别配置
     const RecognizeConfig &configRef = AppConfig::Instance().GetRecognize();
+    // 活体防伪配置
     const LivenessConfig &livenessConfigRef = AppConfig::Instance().GetLiveness();
-    resultRef.faces.reserve(static_cast<int>(facesRef.size()));
+    
+    resultRef.faces.reserve(static_cast<int>(facesRef.size())); //设置容器大小
 
     for (FaceBox &faceRef : facesRef) {
         auto stateIt = m_recognitions.find(faceRef.trackId);
+        // 未找到 => 这是一个新出现的目标（首次进入画面 / 断帧后重新分配了 trackId）
         if (stateIt == m_recognitions.end()) {
             stateIt = m_recognitions.emplace(faceRef.trackId, TrackRecognition()).first;
             // 新目标首帧就提取一次，缩短首次识别延迟
@@ -390,6 +400,7 @@ void InferenceWorker::BuildResultWithRecognition(const cv::Mat &frameRef,
                 ++stateRef.livenessAttempts;
 
                 float livenessScore = 0.0f;
+                //活体得分检测
                 if (m_livenessDetector.Check(frameRef, faceRef,
                                              livenessConfigRef.cropScale, livenessScore,
                                              livenessConfigRef.realClassIndex)) {

@@ -172,7 +172,7 @@ private:
 
     DetectionResult m_latestResult;   ///< 最近一帧推理结果（当前仅保存，扩展时可用）
     EnrollDialog *m_enrollDialogPtr = nullptr;           ///< 当前打开的单人录入窗口（未打开为 nullptr）
-    BatchEnrollDialog *m_batchEnrollDialogPtr = nullptr; ///< 当前打开的批量录入窗口
+    BatchEnrollDialog * m_batchEnrollDialogPtr = nullptr; ///< 当前打开的批量录入窗口
 
     // ---- 各模块对象（unique_ptr 明确所有权）----
     std::unique_ptr<CameraSourceBase> m_cameraSourcePtr;   ///< 采集线程（Gst 或 Rpicam）

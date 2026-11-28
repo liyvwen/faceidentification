@@ -32,6 +32,7 @@ IouTracker::IouTracker(float iouThreshold, int maxMissedFrames)
  */
 std::vector<TrackState> IouTracker::Update(std::vector<FaceBox> &detectionsRef)
 {
+    //创建n个元素初始化为false
     std::vector<bool> isDetectionMatched(detectionsRef.size(), false);
 
     // 1. 已存在的目标优先关联
@@ -43,6 +44,12 @@ std::vector<TrackState> IouTracker::Update(std::vector<FaceBox> &detectionsRef)
             if (isDetectionMatched[index]) {
                 continue;
             }
+            //交并比
+            /**
+             * 一句话：两个框重叠得有多厉害，用「重叠部分的面积」除以「两个框合起来的总面积」。
+             这个词你其实在评测指标里见过类似的（目标检测的 mAP 就是用 IoU 判定的），这里它被拿来干另一件事：判断前后两帧里的是不是同一张脸
+             * 
+             */
             const float iou = ComputeIou(trackRef.rect, detectionsRef[index].rect);
             if (iou > bestIou) {
                 bestIou = iou;
@@ -105,18 +112,21 @@ void IouTracker::Reset()
  */
 float IouTracker::ComputeIou(const cv::Rect2f &lhsRef, const cv::Rect2f &rhsRef)
 {
+    // 求交集：左边界取两个框「更靠右」的那个 → max
     const float interLeft = std::max(lhsRef.x, rhsRef.x);
     const float interTop = std::max(lhsRef.y, rhsRef.y);
+    // 求交集：右边界取两个框「更靠左」的那个 → min
     const float interRight = std::min(lhsRef.x + lhsRef.width, rhsRef.x + rhsRef.width);
     const float interBottom = std::min(lhsRef.y + lhsRef.height, rhsRef.y + rhsRef.height);
-
+    // 不相交时右边界会跑到左边界左边，相减为负 → 用 max(0,...) 归零
     const float interWidth = std::max(0.0f, interRight - interLeft);
     const float interHeight = std::max(0.0f, interBottom - interTop);
     const float interArea = interWidth * interHeight;
-
+    // 并集 = 面积A + 面积B − 交集（交集被加了两次，减掉一次）
     const float unionArea = lhsRef.width * lhsRef.height + rhsRef.width * rhsRef.height - interArea;
     if (unionArea <= 0.0f) {
-        return 0.0f;
+        return 0.0f; // 保护：零面积框或退化框，避免除零
     }
+    // ←  IoU 
     return interArea / unionArea;
 }

@@ -49,6 +49,11 @@ RpicamPipeSource::~RpicamPipeSource()
  *   --width/--height/--framerate  采集规格
  *   --quality        JPEG 质量（对应配置 camera/mjpeg_quality）
  *   -o -            输出到标准输出，而不是文件
+ *
+ * 摄像头倒装（rotation=180）时直接让 rpicam-vid 出图前翻转：
+ *   --hflip --vflip 二者同时存在等价于旋转 180°，由采集端完成，
+ *   本类就不再对每一帧做软件旋转。90°/270° 没有等价的翻转组合，
+ *   仍然交给 RotateFrame 处理。
  */
 bool RpicamPipeSource::Open(const CameraConfig &configRef)
 {
@@ -66,6 +71,8 @@ bool RpicamPipeSource::Open(const CameraConfig &configRef)
         return false;
     }
 
+    const int normalizedRotation = ((configRef.rotation % 360) + 360) % 360;
+
     m_arguments.clear();
     m_arguments << QStringLiteral("-t") << QStringLiteral("0")
                 << QStringLiteral("-n")
@@ -73,13 +80,21 @@ bool RpicamPipeSource::Open(const CameraConfig &configRef)
                 << QStringLiteral("--width") << QString::number(configRef.width)
                 << QStringLiteral("--height") << QString::number(configRef.height)
                 << QStringLiteral("--framerate") << QString::number(configRef.fps)
-                << QStringLiteral("--quality") << QString::number(configRef.mjpegQuality)
-                << QStringLiteral("-o") << QStringLiteral("-");
+                << QStringLiteral("--quality") << QString::number(configRef.mjpegQuality);
+
+    if (normalizedRotation == 180) {
+        // 水平翻转 + 垂直翻转 = 旋转 180°，交给采集端做，避免逐帧软件旋转
+        m_arguments << QStringLiteral("--hflip") << QStringLiteral("--vflip");
+        m_rotation = 0;
+    } else {
+        m_rotation = normalizedRotation;
+    }
+
+    m_arguments << QStringLiteral("-o") << QStringLiteral("-");
 
     qInfo().noquote() << "rpicam 采集:" << m_program << m_arguments.join(QLatin1Char(' '));
 
     m_isRunning = true;
-    m_rotation = configRef.rotation;
     emit OpenedSignal(configRef.width, configRef.height);
     start();
     return true;
@@ -192,6 +207,7 @@ void RpicamPipeSource::ProcessBuffer(QProcess &processRef)
  *
  * 和 GStreamer 采集一样的收尾：cv::imdecode 的 Mat 随函数结束释放，
  * 所以要先 copy 成 QImage 再旋转、再送给信箱和 UI。
+ * 倒装（180°）已在 rpicam-vid 参数里翻转，此时 m_rotation 为 0，无需再处理。
  */
 void RpicamPipeSource::EmitFrame(const QByteArray &jpegRef)
 {
