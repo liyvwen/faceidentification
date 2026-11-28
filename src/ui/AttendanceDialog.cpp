@@ -5,36 +5,44 @@
 
 #include "ui/AttendanceDialog.h"
 
+#include "ui_AttendanceDialog.h"
+
 #include <QAbstractItemView>
 #include <QColor>
 #include <QDate>
 #include <QDateEdit>
 #include <QDir>
 #include <QFileDialog>
-#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QTableWidget>
 #include <QTableWidgetItem>
-#include <QVBoxLayout>
 
 #include "db/AttendanceDatabase.h"
 
 /**
- * @brief 构造：搭界面 + 查询
+ * @brief 构造：setupUi + 表格列头/日期初值/信号 + 查询
  */
 AttendanceDialog::AttendanceDialog(AttendanceDatabase *databasePtr, QWidget *parentPtr)
     : QDialog(parentPtr),
       m_databasePtr(databasePtr)
 {
+    m_uiPtr = new Ui::AttendanceDialog();
+    m_uiPtr->setupUi(this);
+
     InitUi();
     RefreshTable();
 }
 
+AttendanceDialog::~AttendanceDialog()
+{
+    delete m_uiPtr;
+}
+
 /**
- * @brief 搭建界面
+ * @brief 表格列头、日期默认当天、样式与信号连接
  *
  * 顶部：从/到日期 + 刷新 + 导出；
  * 中部：7 列表格；
@@ -42,64 +50,30 @@ AttendanceDialog::AttendanceDialog(AttendanceDatabase *databasePtr, QWidget *par
  */
 void AttendanceDialog::InitUi()
 {
-    setWindowTitle(QStringLiteral("考勤记录"));
-    resize(1000, 640);
+    m_uiPtr->table->setColumnCount(7);
+    m_uiPtr->table->setHorizontalHeaderLabels({QStringLiteral("日期"),
+                                               QStringLiteral("工号"),
+                                               QStringLiteral("姓名"),
+                                               QStringLiteral("部门"),
+                                               QStringLiteral("上班"),
+                                               QStringLiteral("下班"),
+                                               QStringLiteral("状态")});
+    m_uiPtr->table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_uiPtr->table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_uiPtr->table->setAlternatingRowColors(true);
+    m_uiPtr->table->horizontalHeader()->setStretchLastSection(true);
+    m_uiPtr->table->verticalHeader()->setVisible(false);
 
-    auto *mainLayoutPtr = new QVBoxLayout(this);
-    mainLayoutPtr->setContentsMargins(12, 12, 12, 12);
-    mainLayoutPtr->setSpacing(10);
+    m_uiPtr->fromDateEdit->setDate(QDate::currentDate());
+    m_uiPtr->toDateEdit->setDate(QDate::currentDate());
 
-    auto *filterLayoutPtr = new QHBoxLayout();
+    m_uiPtr->summaryLabel->setStyleSheet(QStringLiteral("color:#666;"));
 
-    m_fromDateEditPtr = new QDateEdit(QDate::currentDate(), this);
-    m_fromDateEditPtr->setCalendarPopup(true);
-    m_fromDateEditPtr->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
-
-    m_toDateEditPtr = new QDateEdit(QDate::currentDate(), this);
-    m_toDateEditPtr->setCalendarPopup(true);
-    m_toDateEditPtr->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
-
-    auto *refreshButtonPtr = new QPushButton(QStringLiteral("刷新"), this);
-    auto *exportButtonPtr = new QPushButton(QStringLiteral("导出 CSV"), this);
-
-    filterLayoutPtr->addWidget(new QLabel(QStringLiteral("从"), this));
-    filterLayoutPtr->addWidget(m_fromDateEditPtr);
-    filterLayoutPtr->addWidget(new QLabel(QStringLiteral("到"), this));
-    filterLayoutPtr->addWidget(m_toDateEditPtr);
-    filterLayoutPtr->addStretch(1);
-    filterLayoutPtr->addWidget(refreshButtonPtr);
-    filterLayoutPtr->addWidget(exportButtonPtr);
-    mainLayoutPtr->addLayout(filterLayoutPtr);
-
-    m_tablePtr = new QTableWidget(this);
-    m_tablePtr->setColumnCount(7);
-    m_tablePtr->setHorizontalHeaderLabels({QStringLiteral("日期"),
-                                           QStringLiteral("工号"),
-                                           QStringLiteral("姓名"),
-                                           QStringLiteral("部门"),
-                                           QStringLiteral("上班"),
-                                           QStringLiteral("下班"),
-                                           QStringLiteral("状态")});
-    m_tablePtr->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_tablePtr->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_tablePtr->setAlternatingRowColors(true);
-    m_tablePtr->horizontalHeader()->setStretchLastSection(true);
-    m_tablePtr->verticalHeader()->setVisible(false);
-    mainLayoutPtr->addWidget(m_tablePtr, 1);
-
-    auto *bottomLayoutPtr = new QHBoxLayout();
-    m_summaryLabelPtr = new QLabel(this);
-    m_summaryLabelPtr->setStyleSheet(QStringLiteral("color:#666;"));
-    auto *closeButtonPtr = new QPushButton(QStringLiteral("关闭"), this);
-    bottomLayoutPtr->addWidget(m_summaryLabelPtr, 1);
-    bottomLayoutPtr->addWidget(closeButtonPtr);
-    mainLayoutPtr->addLayout(bottomLayoutPtr);
-
-    connect(refreshButtonPtr, &QPushButton::clicked,
+    connect(m_uiPtr->refreshButton, &QPushButton::clicked,
             this, &AttendanceDialog::Click_refreshButton);
-    connect(exportButtonPtr, &QPushButton::clicked,
+    connect(m_uiPtr->exportButton, &QPushButton::clicked,
             this, &AttendanceDialog::Click_exportButton);
-    connect(closeButtonPtr, &QPushButton::clicked,
+    connect(m_uiPtr->closeButton, &QPushButton::clicked,
             this, &QDialog::accept);
 }
 
@@ -112,25 +86,26 @@ void AttendanceDialog::InitUi()
 void AttendanceDialog::RefreshTable()
 {
     if (!m_databasePtr) {
-        m_tablePtr->setRowCount(0);
-        m_summaryLabelPtr->setText(QStringLiteral("考勤库不可用"));
+        m_uiPtr->table->setRowCount(0);
+        m_uiPtr->summaryLabel->setText(QStringLiteral("考勤库不可用"));
         return;
     }
 
     const QVector<AttendanceRecord> records =
-        m_databasePtr->QueryDailyRecords(m_fromDateEditPtr->date(), m_toDateEditPtr->date());
+        m_databasePtr->QueryDailyRecords(m_uiPtr->fromDateEdit->date(),
+                                         m_uiPtr->toDateEdit->date());
 
-    m_tablePtr->setRowCount(records.size());
+    m_uiPtr->table->setRowCount(records.size());
 
     for (int rowIndex = 0; rowIndex < records.size(); ++rowIndex) {
         const AttendanceRecord &recordRef = records.at(rowIndex);
 
-        m_tablePtr->setItem(rowIndex, 0, new QTableWidgetItem(recordRef.checkDate));
-        m_tablePtr->setItem(rowIndex, 1, new QTableWidgetItem(recordRef.employeeNo));
-        m_tablePtr->setItem(rowIndex, 2, new QTableWidgetItem(recordRef.personName));
-        m_tablePtr->setItem(rowIndex, 3, new QTableWidgetItem(recordRef.department));
-        m_tablePtr->setItem(rowIndex, 4, new QTableWidgetItem(recordRef.checkInTime));
-        m_tablePtr->setItem(rowIndex, 5, new QTableWidgetItem(recordRef.checkOutTime));
+        m_uiPtr->table->setItem(rowIndex, 0, new QTableWidgetItem(recordRef.checkDate));
+        m_uiPtr->table->setItem(rowIndex, 1, new QTableWidgetItem(recordRef.employeeNo));
+        m_uiPtr->table->setItem(rowIndex, 2, new QTableWidgetItem(recordRef.personName));
+        m_uiPtr->table->setItem(rowIndex, 3, new QTableWidgetItem(recordRef.department));
+        m_uiPtr->table->setItem(rowIndex, 4, new QTableWidgetItem(recordRef.checkInTime));
+        m_uiPtr->table->setItem(rowIndex, 5, new QTableWidgetItem(recordRef.checkOutTime));
 
         auto *statusItemPtr = new QTableWidgetItem(recordRef.statusText);
         if (recordRef.statusText == QStringLiteral("正常")) {
@@ -138,11 +113,11 @@ void AttendanceDialog::RefreshTable()
         } else {
             statusItemPtr->setForeground(QColor(200, 80, 0));   // 橙色
         }
-        m_tablePtr->setItem(rowIndex, 6, statusItemPtr);
+        m_uiPtr->table->setItem(rowIndex, 6, statusItemPtr);
     }
 
-    m_tablePtr->resizeColumnsToContents();
-    m_summaryLabelPtr->setText(QStringLiteral("共 %1 条记录").arg(records.size()));
+    m_uiPtr->table->resizeColumnsToContents();
+    m_uiPtr->summaryLabel->setText(QStringLiteral("共 %1 条记录").arg(records.size()));
 }
 
 /** @brief 刷新 */
@@ -171,8 +146,8 @@ void AttendanceDialog::Click_exportButton()
 
     const QString defaultFileName =
         QStringLiteral("attendance_%1_%2.csv")
-            .arg(m_fromDateEditPtr->date().toString(QStringLiteral("yyyyMMdd")),
-                 m_toDateEditPtr->date().toString(QStringLiteral("yyyyMMdd")));
+            .arg(m_uiPtr->fromDateEdit->date().toString(QStringLiteral("yyyyMMdd")),
+                 m_uiPtr->toDateEdit->date().toString(QStringLiteral("yyyyMMdd")));
 
     const QString filePath = QFileDialog::getSaveFileName(
         this, QStringLiteral("导出考勤 CSV"),
@@ -183,7 +158,8 @@ void AttendanceDialog::Click_exportButton()
     }
 
     QString errorMessage;
-    if (!m_databasePtr->ExportCsv(m_fromDateEditPtr->date(), m_toDateEditPtr->date(),
+    if (!m_databasePtr->ExportCsv(m_uiPtr->fromDateEdit->date(),
+                                  m_uiPtr->toDateEdit->date(),
                                   filePath, errorMessage)) {
         QMessageBox::warning(this, QStringLiteral("导出失败"), errorMessage);
         return;

@@ -4,6 +4,8 @@
  *
  * 阅读提示：选择日期范围 → 按"人+日期"聚合出上下班时间与状态 → 表格展示；
  * "导出 CSV"直接复用 AttendanceDatabase::ExportCsv，格式与表格一致。
+ *
+ * 界面由 AttendanceDialog.ui 定义，控件通过 m_uiPtr->控件名 访问。
  */
 
 #pragma once
@@ -11,9 +13,11 @@
 #include <QDialog>
 
 class AttendanceDatabase;
-class QDateEdit;
-class QLabel;
-class QTableWidget;
+
+namespace Ui
+{
+class AttendanceDialog;
+}
 
 /**
  * @brief 考勤记录对话框
@@ -28,8 +32,10 @@ public:
      */
     explicit AttendanceDialog(AttendanceDatabase *databasePtr, QWidget *parentPtr = nullptr);
 
+    ~AttendanceDialog() override;
+
 private:
-    /** @brief 搭建界面：日期范围 + 表格 + 汇总 + 关闭 */
+    /** @brief 表格列头、日期初值、样式与信号连接（控件由 setupUi 创建） */
     void InitUi();
 
     /**
@@ -51,8 +57,5 @@ private:
     void Click_exportButton();
 
     AttendanceDatabase *m_databasePtr = nullptr; ///< 考勤库（不拥有）
-    QDateEdit *m_fromDateEditPtr = nullptr;      ///< 起始日期
-    QDateEdit *m_toDateEditPtr = nullptr;        ///< 结束日期
-    QTableWidget *m_tablePtr = nullptr;          ///< 结果表格
-    QLabel *m_summaryLabelPtr = nullptr;         ///< "共 N 条记录"
+    Ui::AttendanceDialog *m_uiPtr = nullptr;     ///< .ui 控件入口；析构时 delete
 };

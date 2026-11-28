@@ -10,6 +10,8 @@
 
 #include "ui/PersonManagerDialog.h"
 
+#include "ui_PersonManagerDialog.h"
+
 #include <QAbstractItemView>
 #include <QCheckBox>
 #include <QColor>
@@ -17,7 +19,6 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
-#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -27,7 +28,6 @@
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QTextStream>
-#include <QVBoxLayout>
 
 #include "ui/PersonEditDialog.h"
 #include "ui/ShiftDialog.h"
@@ -50,7 +50,7 @@ QString CsvField(const QString &valueRef)
 }
 
 /**
- * @brief 构造：搭界面 → 读班次名 → 读人员列表
+ * @brief 构造：setupUi → 表格/信号 → 读班次名 → 读人员列表
  */
 PersonManagerDialog::PersonManagerDialog(FaceDatabase *faceDatabasePtr,
                                          AttendanceDatabase *attendanceDatabasePtr,
@@ -59,13 +59,21 @@ PersonManagerDialog::PersonManagerDialog(FaceDatabase *faceDatabasePtr,
       m_faceDatabasePtr(faceDatabasePtr),
       m_attendanceDatabasePtr(attendanceDatabasePtr)
 {
+    m_uiPtr = new Ui::PersonManagerDialog();
+    m_uiPtr->setupUi(this);
+
     InitUi();
     RefreshShiftNames();
     RefreshTable();
 }
 
+PersonManagerDialog::~PersonManagerDialog()
+{
+    delete m_uiPtr;
+}
+
 /**
- * @brief 搭建界面
+ * @brief 表格列头、样式与信号连接
  *
  * 顶部：搜索、显示已停用、刷新；
  * 中部：7 列表格（工号/姓名/部门/班次/样本/状态/注册时间）；
@@ -73,76 +81,42 @@ PersonManagerDialog::PersonManagerDialog(FaceDatabase *faceDatabasePtr,
  */
 void PersonManagerDialog::InitUi()
 {
-    setWindowTitle(QStringLiteral("人员管理"));
-    resize(1020, 680);
+    m_uiPtr->table->setColumnCount(7);
+    m_uiPtr->table->setHorizontalHeaderLabels({QStringLiteral("工号"),
+                                               QStringLiteral("姓名"),
+                                               QStringLiteral("部门"),
+                                               QStringLiteral("班次"),
+                                               QStringLiteral("样本"),
+                                               QStringLiteral("状态"),
+                                               QStringLiteral("注册时间")});
+    m_uiPtr->table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_uiPtr->table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_uiPtr->table->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_uiPtr->table->setAlternatingRowColors(true);
+    m_uiPtr->table->horizontalHeader()->setStretchLastSection(true);
+    m_uiPtr->table->verticalHeader()->setVisible(false);
 
-    auto *mainLayoutPtr = new QVBoxLayout(this);
+    m_uiPtr->summaryLabel->setStyleSheet(QStringLiteral("color:#666;"));
 
-    auto *topLayoutPtr = new QHBoxLayout();
-    m_searchEditPtr = new QLineEdit(this);
-    m_searchEditPtr->setPlaceholderText(QStringLiteral("按姓名或工号搜索"));
-    m_searchEditPtr->setClearButtonEnabled(true);
-    m_showInactivePtr = new QCheckBox(QStringLiteral("显示已停用"), this);
-    auto *refreshButtonPtr = new QPushButton(QStringLiteral("刷新"), this);
-
-    topLayoutPtr->addWidget(m_searchEditPtr, 1);
-    topLayoutPtr->addWidget(m_showInactivePtr);
-    topLayoutPtr->addWidget(refreshButtonPtr);
-    mainLayoutPtr->addLayout(topLayoutPtr);
-
-    m_tablePtr = new QTableWidget(this);
-    m_tablePtr->setColumnCount(7);
-    m_tablePtr->setHorizontalHeaderLabels({QStringLiteral("工号"),
-                                           QStringLiteral("姓名"),
-                                           QStringLiteral("部门"),
-                                           QStringLiteral("班次"),
-                                           QStringLiteral("样本"),
-                                           QStringLiteral("状态"),
-                                           QStringLiteral("注册时间")});
-    m_tablePtr->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_tablePtr->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_tablePtr->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_tablePtr->setAlternatingRowColors(true);
-    m_tablePtr->horizontalHeader()->setStretchLastSection(true);
-    m_tablePtr->verticalHeader()->setVisible(false);
-    mainLayoutPtr->addWidget(m_tablePtr, 1);
-
-    auto *bottomLayoutPtr = new QHBoxLayout();
-    auto *editButtonPtr = new QPushButton(QStringLiteral("编辑"), this);
-    m_toggleActiveButtonPtr = new QPushButton(QStringLiteral("停用"), this);
-    auto *clearFeaturesButtonPtr = new QPushButton(QStringLiteral("清空人脸"), this);
-    auto *shiftButtonPtr = new QPushButton(QStringLiteral("班次管理"), this);
-    auto *importButtonPtr = new QPushButton(QStringLiteral("导入名单"), this);
-    auto *exportButtonPtr = new QPushButton(QStringLiteral("导出名单"), this);
-    auto *closeButtonPtr = new QPushButton(QStringLiteral("关闭"), this);
-
-    bottomLayoutPtr->addWidget(editButtonPtr);
-    bottomLayoutPtr->addWidget(m_toggleActiveButtonPtr);
-    bottomLayoutPtr->addWidget(clearFeaturesButtonPtr);
-    bottomLayoutPtr->addWidget(shiftButtonPtr);
-    bottomLayoutPtr->addWidget(importButtonPtr);
-    bottomLayoutPtr->addWidget(exportButtonPtr);
-    bottomLayoutPtr->addStretch(1);
-    bottomLayoutPtr->addWidget(closeButtonPtr);
-    mainLayoutPtr->addLayout(bottomLayoutPtr);
-
-    m_summaryLabelPtr = new QLabel(this);
-    m_summaryLabelPtr->setStyleSheet(QStringLiteral("color:#666;"));
-    mainLayoutPtr->addWidget(m_summaryLabelPtr);
-
-    connect(refreshButtonPtr, &QPushButton::clicked, this, &PersonManagerDialog::Click_refreshButton);
-    connect(editButtonPtr, &QPushButton::clicked, this, &PersonManagerDialog::Click_editButton);
-    connect(m_toggleActiveButtonPtr, &QPushButton::clicked,
+    connect(m_uiPtr->refreshButton, &QPushButton::clicked,
+            this, &PersonManagerDialog::Click_refreshButton);
+    connect(m_uiPtr->editButton, &QPushButton::clicked,
+            this, &PersonManagerDialog::Click_editButton);
+    connect(m_uiPtr->toggleActiveButton, &QPushButton::clicked,
             this, &PersonManagerDialog::Click_toggleActiveButton);
-    connect(clearFeaturesButtonPtr, &QPushButton::clicked,
+    connect(m_uiPtr->clearFeaturesButton, &QPushButton::clicked,
             this, &PersonManagerDialog::Click_clearFeaturesButton);
-    connect(shiftButtonPtr, &QPushButton::clicked, this, &PersonManagerDialog::Click_shiftButton);
-    connect(importButtonPtr, &QPushButton::clicked, this, &PersonManagerDialog::Click_importButton);
-    connect(exportButtonPtr, &QPushButton::clicked, this, &PersonManagerDialog::Click_exportButton);
-    connect(closeButtonPtr, &QPushButton::clicked, this, &QDialog::accept);
-    connect(m_searchEditPtr, &QLineEdit::textChanged,
+    connect(m_uiPtr->shiftButton, &QPushButton::clicked,
+            this, &PersonManagerDialog::Click_shiftButton);
+    connect(m_uiPtr->importButton, &QPushButton::clicked,
+            this, &PersonManagerDialog::Click_importButton);
+    connect(m_uiPtr->exportButton, &QPushButton::clicked,
+            this, &PersonManagerDialog::Click_exportButton);
+    connect(m_uiPtr->closeButton, &QPushButton::clicked,
+            this, &QDialog::accept);
+    connect(m_uiPtr->searchEdit, &QLineEdit::textChanged,
             this, &PersonManagerDialog::RefreshTable);
-    connect(m_showInactivePtr, &QCheckBox::stateChanged,
+    connect(m_uiPtr->showInactive, &QCheckBox::stateChanged,
             this, &PersonManagerDialog::RefreshTable);
 }
 
@@ -176,26 +150,26 @@ void PersonManagerDialog::RefreshShiftNames()
 void PersonManagerDialog::RefreshTable()
 {
     m_records = m_faceDatabasePtr
-                    ? m_faceDatabasePtr->ListPersons(m_showInactivePtr->isChecked())
+                    ? m_faceDatabasePtr->ListPersons(m_uiPtr->showInactive->isChecked())
                     : QVector<PersonRecord>();
 
-    m_tablePtr->setRowCount(m_records.size());
-    const QString keyword = m_searchEditPtr->text().trimmed();
+    m_uiPtr->table->setRowCount(m_records.size());
+    const QString keyword = m_uiPtr->searchEdit->text().trimmed();
 
     for (int rowIndex = 0; rowIndex < m_records.size(); ++rowIndex) {
         const PersonRecord &recordRef = m_records.at(rowIndex);
 
         QTableWidgetItem *employeeItemPtr = new QTableWidgetItem(recordRef.employeeNo);
         employeeItemPtr->setData(Qt::UserRole, recordRef.personId);
-        m_tablePtr->setItem(rowIndex, 0, employeeItemPtr);
-        m_tablePtr->setItem(rowIndex, 1, new QTableWidgetItem(recordRef.name));
-        m_tablePtr->setItem(rowIndex, 2, new QTableWidgetItem(recordRef.department));
+        m_uiPtr->table->setItem(rowIndex, 0, employeeItemPtr);
+        m_uiPtr->table->setItem(rowIndex, 1, new QTableWidgetItem(recordRef.name));
+        m_uiPtr->table->setItem(rowIndex, 2, new QTableWidgetItem(recordRef.department));
 
         const QString shiftName =
             (recordRef.shiftId > 0)
                 ? m_shiftNames.value(recordRef.shiftId, QStringLiteral("已删除班次"))
                 : QStringLiteral("默认班次");
-        m_tablePtr->setItem(rowIndex, 3, new QTableWidgetItem(shiftName));
+        m_uiPtr->table->setItem(rowIndex, 3, new QTableWidgetItem(shiftName));
 
         QTableWidgetItem *sampleItemPtr =
             new QTableWidgetItem(QString::number(recordRef.featureCount));
@@ -203,23 +177,23 @@ void PersonManagerDialog::RefreshTable()
         if (recordRef.featureCount == 0) {
             sampleItemPtr->setForeground(QColor(200, 80, 0));
         }
-        m_tablePtr->setItem(rowIndex, 4, sampleItemPtr);
+        m_uiPtr->table->setItem(rowIndex, 4, sampleItemPtr);
 
         QTableWidgetItem *statusItemPtr =
             new QTableWidgetItem(recordRef.isActive ? QStringLiteral("正常")
                                                     : QStringLiteral("已停用"));
         statusItemPtr->setForeground(recordRef.isActive ? QColor(0, 150, 80)
                                                         : QColor(160, 160, 160));
-        m_tablePtr->setItem(rowIndex, 5, statusItemPtr);
-        m_tablePtr->setItem(rowIndex, 6, new QTableWidgetItem(recordRef.createdAt));
+        m_uiPtr->table->setItem(rowIndex, 5, statusItemPtr);
+        m_uiPtr->table->setItem(rowIndex, 6, new QTableWidgetItem(recordRef.createdAt));
 
         const bool isMatch =
             keyword.isEmpty() || recordRef.name.contains(keyword) ||
             recordRef.employeeNo.contains(keyword);
-        m_tablePtr->setRowHidden(rowIndex, !isMatch);
+        m_uiPtr->table->setRowHidden(rowIndex, !isMatch);
     }
 
-    m_tablePtr->resizeColumnsToContents();
+    m_uiPtr->table->resizeColumnsToContents();
     UpdateSummary();
 }
 
@@ -240,7 +214,7 @@ void PersonManagerDialog::UpdateSummary()
         }
     }
 
-    m_summaryLabelPtr->setText(
+    m_uiPtr->summaryLabel->setText(
         QStringLiteral("共 %1 人（已停用 %2），未录入人脸 %3 人")
             .arg(totalCount)
             .arg(inactiveCount)
@@ -254,13 +228,13 @@ void PersonManagerDialog::UpdateSummary()
  */
 const PersonRecord *PersonManagerDialog::SelectedRecord() const
 {
-    const QList<QTableWidgetItem *> selectedItems = m_tablePtr->selectedItems();
+    const QList<QTableWidgetItem *> selectedItems = m_uiPtr->table->selectedItems();
     if (selectedItems.isEmpty()) {
         return nullptr;
     }
 
     const int rowIndex = selectedItems.first()->row();
-    QTableWidgetItem *idItemPtr = m_tablePtr->item(rowIndex, 0);
+    QTableWidgetItem *idItemPtr = m_uiPtr->table->item(rowIndex, 0);
     if (!idItemPtr) {
         return nullptr;
     }

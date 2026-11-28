@@ -12,13 +12,13 @@
 
 #include "ui/BatchEnrollDialog.h"
 
+#include "ui_BatchEnrollDialog.h"
+
 #include <QAbstractItemView>
 #include <QCheckBox>
 #include <QDateTime>
 #include <QDebug>
 #include <QFileInfo>
-#include <QFormLayout>
-#include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
@@ -29,7 +29,6 @@
 #include <QSplitter>
 #include <QTableWidget>
 #include <QTableWidgetItem>
-#include <QVBoxLayout>
 
 #include <opencv2/imgproc.hpp>
 
@@ -49,6 +48,9 @@ BatchEnrollDialog::BatchEnrollDialog(FaceDatabase *databasePtr, QWidget *parentP
     : QDialog(parentPtr),
       m_databasePtr(databasePtr)
 {
+    m_uiPtr = new Ui::BatchEnrollDialog();
+    m_uiPtr->setupUi(this);
+
     InitUi();
 
     const ModelConfig &modelConfigRef = AppConfig::Instance().GetModel();
@@ -75,26 +77,29 @@ BatchEnrollDialog::BatchEnrollDialog(FaceDatabase *databasePtr, QWidget *parentP
 
     if (!isRecognizerLoaded) {
         UpdateHint(QStringLiteral("特征模型未加载：%1").arg(modelPath), 100000);
-        m_captureButtonPtr->setEnabled(false);
+        m_uiPtr->captureButton->setEnabled(false);
     } else if (livenessConfigRef.isEnabled && !isLivenessLoaded) {
         UpdateHint(QStringLiteral("活体模型未加载，无法录入"), 100000);
-        m_captureButtonPtr->setEnabled(false);
+        m_uiPtr->captureButton->setEnabled(false);
     } else {
         UpdateHint(QStringLiteral("从左侧选择人员，或点击「新建人员」"), 3000);
     }
 
     RefreshRoster();
-    if (m_rosterTablePtr->rowCount() > 0) {
+    if (m_uiPtr->rosterTable->rowCount() > 0) {
         SelectRow(0);
     }
     UpdateSampleLabel();
-    m_saveButtonPtr->setEnabled(false);
+    m_uiPtr->saveButton->setEnabled(false);
 }
 
-BatchEnrollDialog::~BatchEnrollDialog() = default;
+BatchEnrollDialog::~BatchEnrollDialog()
+{
+    delete m_uiPtr;
+}
 
 /**
- * @brief 搭建界面（左右分栏）
+ * @brief 表格列头、样式、分栏比例与信号连接
  *
  * 左侧：搜索框 + "只看未录入" + 名单表格 + 统计 + 新建按钮；
  * 右侧：预览画布 + 姓名/工号/部门 + 当前模式 + 样本计数/提示
@@ -103,116 +108,45 @@ BatchEnrollDialog::~BatchEnrollDialog() = default;
  */
 void BatchEnrollDialog::InitUi()
 {
-    setWindowTitle(QStringLiteral("批量录入"));
-    resize(1180, 780);
+    m_uiPtr->rosterTable->setColumnCount(4);
+    m_uiPtr->rosterTable->setHorizontalHeaderLabels({QStringLiteral("工号"),
+                                                     QStringLiteral("姓名"),
+                                                     QStringLiteral("部门"),
+                                                     QStringLiteral("样本")});
+    m_uiPtr->rosterTable->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_uiPtr->rosterTable->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_uiPtr->rosterTable->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_uiPtr->rosterTable->horizontalHeader()->setStretchLastSection(true);
+    m_uiPtr->rosterTable->verticalHeader()->setVisible(false);
 
-    auto *mainLayoutPtr = new QVBoxLayout(this);
+    m_uiPtr->rosterSummary->setStyleSheet(QStringLiteral("color:#666;"));
+    m_uiPtr->selectedLabel->setStyleSheet(QStringLiteral("color:#2a6;"));
+    m_uiPtr->hintLabel->setStyleSheet(QStringLiteral("color:#666;"));
 
-    auto *splitterPtr = new QSplitter(Qt::Horizontal, this);
+    m_uiPtr->splitter->setStretchFactor(0, 0);
+    m_uiPtr->splitter->setStretchFactor(1, 1);
+    m_uiPtr->splitter->setSizes({360, 760});
 
-    // 左侧：名单
-    auto *leftWidgetPtr = new QWidget(splitterPtr);
-    auto *leftLayoutPtr = new QVBoxLayout(leftWidgetPtr);
-    leftLayoutPtr->setContentsMargins(0, 0, 6, 0);
+    connect(m_uiPtr->newButton, &QPushButton::clicked,
+            this, &BatchEnrollDialog::Click_newButton);
+    connect(m_uiPtr->captureButton, &QPushButton::clicked,
+            this, &BatchEnrollDialog::Click_captureButton);
+    connect(m_uiPtr->removeButton, &QPushButton::clicked,
+            this, &BatchEnrollDialog::Click_removeButton);
+    connect(m_uiPtr->saveButton, &QPushButton::clicked,
+            this, &BatchEnrollDialog::Click_saveButton);
+    connect(m_uiPtr->skipButton, &QPushButton::clicked,
+            this, &BatchEnrollDialog::Click_skipButton);
+    connect(m_uiPtr->closeButton, &QPushButton::clicked,
+            this, &QDialog::accept);
+    connect(m_uiPtr->searchEdit, &QLineEdit::textChanged,
+            this, &BatchEnrollDialog::RefreshRoster);
+    connect(m_uiPtr->onlyPending, &QCheckBox::stateChanged,
+            this, &BatchEnrollDialog::RefreshRoster);
 
-    auto *searchLayoutPtr = new QHBoxLayout();
-    m_searchEditPtr = new QLineEdit(leftWidgetPtr);
-    m_searchEditPtr->setPlaceholderText(QStringLiteral("按姓名或工号搜索"));
-    m_searchEditPtr->setClearButtonEnabled(true);
-    m_onlyPendingPtr = new QCheckBox(QStringLiteral("只看未录入"), leftWidgetPtr);
-    m_onlyPendingPtr->setChecked(true);
-    searchLayoutPtr->addWidget(m_searchEditPtr, 1);
-    searchLayoutPtr->addWidget(m_onlyPendingPtr);
-    leftLayoutPtr->addLayout(searchLayoutPtr);
-
-    m_rosterTablePtr = new QTableWidget(leftWidgetPtr);
-    m_rosterTablePtr->setColumnCount(4);
-    m_rosterTablePtr->setHorizontalHeaderLabels({QStringLiteral("工号"),
-                                                  QStringLiteral("姓名"),
-                                                  QStringLiteral("部门"),
-                                                  QStringLiteral("样本")});
-    m_rosterTablePtr->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_rosterTablePtr->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_rosterTablePtr->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_rosterTablePtr->horizontalHeader()->setStretchLastSection(true);
-    m_rosterTablePtr->verticalHeader()->setVisible(false);
-    leftLayoutPtr->addWidget(m_rosterTablePtr, 1);
-
-    m_rosterSummaryPtr = new QLabel(leftWidgetPtr);
-    m_rosterSummaryPtr->setStyleSheet(QStringLiteral("color:#666;"));
-    leftLayoutPtr->addWidget(m_rosterSummaryPtr);
-
-    auto *newButtonPtr = new QPushButton(QStringLiteral("新建人员（连续录入）"), leftWidgetPtr);
-    leftLayoutPtr->addWidget(newButtonPtr);
-
-    splitterPtr->addWidget(leftWidgetPtr);
-
-    // 右侧：预览 + 表单 + 操作
-    auto *rightWidgetPtr = new QWidget(splitterPtr);
-    auto *rightLayoutPtr = new QVBoxLayout(rightWidgetPtr);
-    rightLayoutPtr->setContentsMargins(6, 0, 0, 0);
-
-    m_previewCanvasPtr = new VideoCanvas(rightWidgetPtr);
-    m_previewCanvasPtr->setMinimumHeight(380);
-    rightLayoutPtr->addWidget(m_previewCanvasPtr, 1);
-
-    auto *formLayoutPtr = new QFormLayout();
-    m_nameEditPtr = new QLineEdit(rightWidgetPtr);
-    m_employeeNoEditPtr = new QLineEdit(rightWidgetPtr);
-    m_departmentEditPtr = new QLineEdit(rightWidgetPtr);
-    formLayoutPtr->addRow(QStringLiteral("姓名"), m_nameEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("工号"), m_employeeNoEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("部门"), m_departmentEditPtr);
-    rightLayoutPtr->addLayout(formLayoutPtr);
-
-    m_selectedLabelPtr = new QLabel(rightWidgetPtr);
-    m_selectedLabelPtr->setStyleSheet(QStringLiteral("color:#2a6;"));
-    rightLayoutPtr->addWidget(m_selectedLabelPtr);
-
-    auto *infoLayoutPtr = new QHBoxLayout();
-    m_sampleLabelPtr = new QLabel(rightWidgetPtr);
-    m_hintLabelPtr = new QLabel(rightWidgetPtr);
-    m_hintLabelPtr->setStyleSheet(QStringLiteral("color:#666;"));
-    m_hintLabelPtr->setWordWrap(true);
-    infoLayoutPtr->addWidget(m_sampleLabelPtr);
-    infoLayoutPtr->addWidget(m_hintLabelPtr, 1);
-    rightLayoutPtr->addLayout(infoLayoutPtr);
-
-    auto *buttonLayoutPtr = new QHBoxLayout();
-    m_captureButtonPtr = new QPushButton(QStringLiteral("采集样本"), rightWidgetPtr);
-    auto *removeButtonPtr = new QPushButton(QStringLiteral("删除最后一张"), rightWidgetPtr);
-    m_saveButtonPtr = new QPushButton(QStringLiteral("保存并下一位"), rightWidgetPtr);
-    auto *skipButtonPtr = new QPushButton(QStringLiteral("跳过"), rightWidgetPtr);
-    auto *closeButtonPtr = new QPushButton(QStringLiteral("关闭"), rightWidgetPtr);
-
-    m_captureButtonPtr->setMinimumHeight(36);
-    m_saveButtonPtr->setMinimumHeight(36);
-
-    buttonLayoutPtr->addWidget(m_captureButtonPtr);
-    buttonLayoutPtr->addWidget(removeButtonPtr);
-    buttonLayoutPtr->addWidget(m_saveButtonPtr);
-    buttonLayoutPtr->addWidget(skipButtonPtr);
-    buttonLayoutPtr->addStretch(1);
-    buttonLayoutPtr->addWidget(closeButtonPtr);
-    rightLayoutPtr->addLayout(buttonLayoutPtr);
-
-    splitterPtr->addWidget(rightWidgetPtr);
-    splitterPtr->setStretchFactor(0, 0);
-    splitterPtr->setStretchFactor(1, 1);
-    splitterPtr->setSizes({360, 760});
-    mainLayoutPtr->addWidget(splitterPtr, 1);
-
-    connect(newButtonPtr, &QPushButton::clicked, this, &BatchEnrollDialog::Click_newButton);
-    connect(m_captureButtonPtr, &QPushButton::clicked, this, &BatchEnrollDialog::Click_captureButton);
-    connect(removeButtonPtr, &QPushButton::clicked, this, &BatchEnrollDialog::Click_removeButton);
-    connect(m_saveButtonPtr, &QPushButton::clicked, this, &BatchEnrollDialog::Click_saveButton);
-    connect(skipButtonPtr, &QPushButton::clicked, this, &BatchEnrollDialog::Click_skipButton);
-    connect(closeButtonPtr, &QPushButton::clicked, this, &QDialog::accept);
-    connect(m_searchEditPtr, &QLineEdit::textChanged, this, &BatchEnrollDialog::RefreshRoster);
-    connect(m_onlyPendingPtr, &QCheckBox::stateChanged, this, &BatchEnrollDialog::RefreshRoster);
     // 表格选中行变化 -> 载入该人员信息
-    connect(m_rosterTablePtr, &QTableWidget::itemSelectionChanged, this, [this]() {
-        const QList<QTableWidgetItem *> selectedItems = m_rosterTablePtr->selectedItems();
+    connect(m_uiPtr->rosterTable, &QTableWidget::itemSelectionChanged, this, [this]() {
+        const QList<QTableWidgetItem *> selectedItems = m_uiPtr->rosterTable->selectedItems();
         if (!selectedItems.isEmpty()) {
             SelectRow(selectedItems.first()->row());
         }
@@ -224,9 +158,9 @@ void BatchEnrollDialog::InitUi()
  */
 void BatchEnrollDialog::SetFieldsEditable(bool isEditable)
 {
-    m_nameEditPtr->setReadOnly(!isEditable);
-    m_employeeNoEditPtr->setReadOnly(!isEditable);
-    m_departmentEditPtr->setReadOnly(!isEditable);
+    m_uiPtr->nameEdit->setReadOnly(!isEditable);
+    m_uiPtr->employeeNoEdit->setReadOnly(!isEditable);
+    m_uiPtr->departmentEdit->setReadOnly(!isEditable);
 }
 
 /**
@@ -245,11 +179,11 @@ void BatchEnrollDialog::RefreshRoster()
     m_records = m_databasePtr ? m_databasePtr->ListPersons(false) : QVector<PersonRecord>();
 
     // 重建列表期间屏蔽选择信号，避免触发 SelectRow 重入
-    QSignalBlocker blocker(m_rosterTablePtr);
-    m_rosterTablePtr->setRowCount(0);
+    QSignalBlocker blocker(m_uiPtr->rosterTable);
+    m_uiPtr->rosterTable->setRowCount(0);
 
-    const QString keyword = m_searchEditPtr->text().trimmed();
-    const bool onlyPending = m_onlyPendingPtr->isChecked();
+    const QString keyword = m_uiPtr->searchEdit->text().trimmed();
+    const bool onlyPending = m_uiPtr->onlyPending->isChecked();
     int pendingCount = 0;
     int visibleCount = 0;
     int selectedRowIndex = -1;
@@ -266,20 +200,20 @@ void BatchEnrollDialog::RefreshRoster()
             continue;
         }
 
-        const int rowIndex = m_rosterTablePtr->rowCount();
-        m_rosterTablePtr->insertRow(rowIndex);
+        const int rowIndex = m_uiPtr->rosterTable->rowCount();
+        m_uiPtr->rosterTable->insertRow(rowIndex);
 
         // personId 藏在第 0 列的 UserRole 里，显示的是工号
         QTableWidgetItem *idItemPtr = new QTableWidgetItem(recordRef.employeeNo);
         idItemPtr->setData(Qt::UserRole, recordRef.personId);
-        m_rosterTablePtr->setItem(rowIndex, 0, idItemPtr);
-        m_rosterTablePtr->setItem(rowIndex, 1, new QTableWidgetItem(recordRef.name));
-        m_rosterTablePtr->setItem(rowIndex, 2, new QTableWidgetItem(recordRef.department));
+        m_uiPtr->rosterTable->setItem(rowIndex, 0, idItemPtr);
+        m_uiPtr->rosterTable->setItem(rowIndex, 1, new QTableWidgetItem(recordRef.name));
+        m_uiPtr->rosterTable->setItem(rowIndex, 2, new QTableWidgetItem(recordRef.department));
 
         QTableWidgetItem *sampleItemPtr =
             new QTableWidgetItem(QString::number(recordRef.featureCount));
         sampleItemPtr->setTextAlignment(Qt::AlignCenter);
-        m_rosterTablePtr->setItem(rowIndex, 3, sampleItemPtr);
+        m_uiPtr->rosterTable->setItem(rowIndex, 3, sampleItemPtr);
         ++visibleCount;
 
         if (recordRef.personId == m_selectedPersonId) {
@@ -287,8 +221,8 @@ void BatchEnrollDialog::RefreshRoster()
         }
     }
 
-    m_rosterTablePtr->resizeColumnsToContents();
-    m_rosterSummaryPtr->setText(
+    m_uiPtr->rosterTable->resizeColumnsToContents();
+    m_uiPtr->rosterSummary->setText(
         QStringLiteral("共 %1 人，待录入 %2 人，当前显示 %3 行")
             .arg(m_records.size())
             .arg(pendingCount)
@@ -297,15 +231,15 @@ void BatchEnrollDialog::RefreshRoster()
     // 保持原选中；若已不在列表，退回新建模式
     if (m_selectedPersonId > 0) {
         if (selectedRowIndex >= 0) {
-            QSignalBlocker blocker(m_rosterTablePtr);
-            m_rosterTablePtr->selectRow(selectedRowIndex);
+            QSignalBlocker blocker(m_uiPtr->rosterTable);
+            m_uiPtr->rosterTable->selectRow(selectedRowIndex);
         } else {
             m_selectedPersonId = -1;
-            m_selectedLabelPtr->setText(QStringLiteral("新建人员"));
+            m_uiPtr->selectedLabel->setText(QStringLiteral("新建人员"));
             SetFieldsEditable(true);
-            m_nameEditPtr->clear();
-            m_employeeNoEditPtr->clear();
-            m_departmentEditPtr->clear();
+            m_uiPtr->nameEdit->clear();
+            m_uiPtr->employeeNoEdit->clear();
+            m_uiPtr->departmentEdit->clear();
         }
     }
 }
@@ -318,11 +252,11 @@ void BatchEnrollDialog::RefreshRoster()
  */
 void BatchEnrollDialog::SelectRow(int rowIndex)
 {
-    if (rowIndex < 0 || rowIndex >= m_rosterTablePtr->rowCount()) {
+    if (rowIndex < 0 || rowIndex >= m_uiPtr->rosterTable->rowCount()) {
         return;
     }
 
-    QTableWidgetItem *idItemPtr = m_rosterTablePtr->item(rowIndex, 0);
+    QTableWidgetItem *idItemPtr = m_uiPtr->rosterTable->item(rowIndex, 0);
     if (!idItemPtr) {
         return;
     }
@@ -340,23 +274,23 @@ void BatchEnrollDialog::SelectRow(int rowIndex)
     }
 
     m_selectedPersonId = personId;
-    m_nameEditPtr->setText(recordPtr->name);
-    m_employeeNoEditPtr->setText(recordPtr->employeeNo);
-    m_departmentEditPtr->setText(recordPtr->department);
+    m_uiPtr->nameEdit->setText(recordPtr->name);
+    m_uiPtr->employeeNoEdit->setText(recordPtr->employeeNo);
+    m_uiPtr->departmentEdit->setText(recordPtr->department);
     SetFieldsEditable(false);
 
-    m_selectedLabelPtr->setText(
+    m_uiPtr->selectedLabel->setText(
         QStringLiteral("已选择：%1（%2）").arg(recordPtr->name, recordPtr->employeeNo));
 
     // 切换人员时丢弃上一个人的样本，避免张冠李戴
     m_features.clear();
     UpdateSampleLabel();
-    m_saveButtonPtr->setEnabled(false);
-    m_captureButtonPtr->setEnabled(m_isReady);
+    m_uiPtr->saveButton->setEnabled(false);
+    m_uiPtr->captureButton->setEnabled(m_isReady);
 
     {
-        QSignalBlocker blocker(m_rosterTablePtr);
-        m_rosterTablePtr->selectRow(rowIndex);
+        QSignalBlocker blocker(m_uiPtr->rosterTable);
+        m_uiPtr->rosterTable->selectRow(rowIndex);
     }
 }
 
@@ -368,19 +302,19 @@ void BatchEnrollDialog::SelectRow(int rowIndex)
 void BatchEnrollDialog::Click_newButton()
 {
     m_selectedPersonId = -1;
-    m_rosterTablePtr->clearSelection();
+    m_uiPtr->rosterTable->clearSelection();
 
     SetFieldsEditable(true);
-    m_nameEditPtr->clear();
-    m_employeeNoEditPtr->clear();
-    m_departmentEditPtr->clear();
-    m_selectedLabelPtr->setText(QStringLiteral("新建人员（连续录入）"));
+    m_uiPtr->nameEdit->clear();
+    m_uiPtr->employeeNoEdit->clear();
+    m_uiPtr->departmentEdit->clear();
+    m_uiPtr->selectedLabel->setText(QStringLiteral("新建人员（连续录入）"));
 
     m_features.clear();
     UpdateSampleLabel();
-    m_saveButtonPtr->setEnabled(false);
-    m_captureButtonPtr->setEnabled(m_isReady);
-    m_nameEditPtr->setFocus();
+    m_uiPtr->saveButton->setEnabled(false);
+    m_uiPtr->captureButton->setEnabled(m_isReady);
+    m_uiPtr->nameEdit->setFocus();
 }
 
 /**
@@ -389,7 +323,7 @@ void BatchEnrollDialog::Click_newButton()
 void BatchEnrollDialog::UpdateFrame(QImage image)
 {
     m_frame = image;
-    m_previewCanvasPtr->UpdateFrame(image);
+    m_uiPtr->previewCanvas->UpdateFrame(image);
 }
 
 /**
@@ -400,7 +334,7 @@ void BatchEnrollDialog::UpdateFrame(QImage image)
 void BatchEnrollDialog::UpdateResults(const DetectionResult &resultRef)
 {
     m_result = resultRef;
-    m_previewCanvasPtr->SetResults(resultRef);
+    m_uiPtr->previewCanvas->SetResults(resultRef);
 }
 
 /**
@@ -408,7 +342,7 @@ void BatchEnrollDialog::UpdateResults(const DetectionResult &resultRef)
  */
 void BatchEnrollDialog::UpdateHint(const QString &textRef, int holdMs)
 {
-    m_hintLabelPtr->setText(textRef);
+    m_uiPtr->hintLabel->setText(textRef);
     m_hintLockUntilMs = QDateTime::currentMSecsSinceEpoch() + holdMs;
 }
 
@@ -418,7 +352,7 @@ void BatchEnrollDialog::UpdateHint(const QString &textRef, int holdMs)
 void BatchEnrollDialog::UpdateSampleLabel()
 {
     const EnrollConfig &configRef = AppConfig::Instance().GetEnroll();
-    m_sampleLabelPtr->setText(
+    m_uiPtr->sampleLabel->setText(
         QStringLiteral("样本 %1/%2").arg(m_features.size()).arg(configRef.maxSamples));
 }
 
@@ -531,8 +465,8 @@ void BatchEnrollDialog::Click_captureButton()
     UpdateSampleLabel();
     UpdateHint(QStringLiteral("已采集第 %1 张").arg(m_features.size()), 2000);
 
-    m_captureButtonPtr->setEnabled(static_cast<int>(m_features.size()) < configRef.maxSamples);
-    m_saveButtonPtr->setEnabled(!m_features.empty());
+    m_uiPtr->captureButton->setEnabled(static_cast<int>(m_features.size()) < configRef.maxSamples);
+    m_uiPtr->saveButton->setEnabled(!m_features.empty());
 }
 
 /**
@@ -546,8 +480,8 @@ void BatchEnrollDialog::Click_removeButton()
 
     m_features.pop_back();
     UpdateSampleLabel();
-    m_captureButtonPtr->setEnabled(true);
-    m_saveButtonPtr->setEnabled(!m_features.empty());
+    m_uiPtr->captureButton->setEnabled(true);
+    m_uiPtr->saveButton->setEnabled(!m_features.empty());
     UpdateHint(QStringLiteral("已删除最后一张样本"), 2000);
 }
 
@@ -610,26 +544,26 @@ void BatchEnrollDialog::Click_saveButton()
                                  QStringLiteral("保存失败，请查看日志"));
             return;
         }
-        UpdateHint(QStringLiteral("已保存：%1").arg(m_nameEditPtr->text()), 3000);
+        UpdateHint(QStringLiteral("已保存：%1").arg(m_uiPtr->nameEdit->text()), 3000);
     } else {
         // 新建模式：先校验姓名与工号唯一
-        const QString name = m_nameEditPtr->text().trimmed();
+        const QString name = m_uiPtr->nameEdit->text().trimmed();
         if (name.isEmpty()) {
             UpdateHint(QStringLiteral("请填写姓名"), 2500);
-            m_nameEditPtr->setFocus();
+            m_uiPtr->nameEdit->setFocus();
             return;
         }
-        const QString employeeNo = m_employeeNoEditPtr->text().trimmed();
+        const QString employeeNo = m_uiPtr->employeeNoEdit->text().trimmed();
         if (!employeeNo.isEmpty() && m_databasePtr->HasEmployeeNo(employeeNo)) {
             UpdateHint(QStringLiteral("工号 %1 已存在").arg(employeeNo), 3000);
-            m_employeeNoEditPtr->setFocus();
+            m_uiPtr->employeeNoEdit->setFocus();
             return;
         }
 
         PersonInfo person;
         person.name = name;
         person.employeeNo = employeeNo;
-        person.department = m_departmentEditPtr->text().trimmed();
+        person.department = m_uiPtr->departmentEdit->text().trimmed();
         if (m_databasePtr->AddPerson(person, m_features, 0.0f) < 0) {
             QMessageBox::warning(this, QStringLiteral("失败"),
                                  QStringLiteral("保存失败，请查看日志"));
@@ -640,7 +574,7 @@ void BatchEnrollDialog::Click_saveButton()
 
     m_features.clear();
     UpdateSampleLabel();
-    m_saveButtonPtr->setEnabled(false);
+    m_uiPtr->saveButton->setEnabled(false);
 
     // 先记住刚才是不是名单模式（下面会把 m_selectedPersonId 清成 -1）
     const bool isRosterMode = (m_selectedPersonId > 0);
@@ -648,7 +582,7 @@ void BatchEnrollDialog::Click_saveButton()
     RefreshRoster();
 
     if (isRosterMode) {
-        if (m_rosterTablePtr->rowCount() > 0) {
+        if (m_uiPtr->rosterTable->rowCount() > 0) {
             SelectRow(0);  // 自动跳到名单里的下一位
         } else {
             Click_newButton();
@@ -657,11 +591,12 @@ void BatchEnrollDialog::Click_saveButton()
     } else {
         // 新建模式连续录入：工号 +1，清姓名
         SetFieldsEditable(true);
-        m_employeeNoEditPtr->setText(NextEmployeeNo(m_employeeNoEditPtr->text().trimmed()));
-        m_nameEditPtr->clear();
-        m_nameEditPtr->setFocus();
-        m_selectedLabelPtr->setText(QStringLiteral("新建人员（连续录入）"));
-        m_rosterTablePtr->clearSelection();
+        m_uiPtr->employeeNoEdit->setText(
+            NextEmployeeNo(m_uiPtr->employeeNoEdit->text().trimmed()));
+        m_uiPtr->nameEdit->clear();
+        m_uiPtr->nameEdit->setFocus();
+        m_uiPtr->selectedLabel->setText(QStringLiteral("新建人员（连续录入）"));
+        m_uiPtr->rosterTable->clearSelection();
     }
 }
 
@@ -674,8 +609,8 @@ void BatchEnrollDialog::Click_saveButton()
 void BatchEnrollDialog::Click_skipButton()
 {
     if (m_selectedPersonId > 0) {
-        const int currentRow = m_rosterTablePtr->currentRow();
-        if (currentRow + 1 < m_rosterTablePtr->rowCount()) {
+        const int currentRow = m_uiPtr->rosterTable->currentRow();
+        if (currentRow + 1 < m_uiPtr->rosterTable->rowCount()) {
             SelectRow(currentRow + 1);
         } else {
             UpdateHint(QStringLiteral("已经是名单最后一位"), 2500);
@@ -685,9 +620,9 @@ void BatchEnrollDialog::Click_skipButton()
 
     m_features.clear();
     UpdateSampleLabel();
-    m_saveButtonPtr->setEnabled(false);
-    m_nameEditPtr->clear();
-    m_employeeNoEditPtr->clear();
+    m_uiPtr->saveButton->setEnabled(false);
+    m_uiPtr->nameEdit->clear();
+    m_uiPtr->employeeNoEdit->clear();
     UpdateHint(QStringLiteral("已跳过当前编辑"), 2000);
 }
 

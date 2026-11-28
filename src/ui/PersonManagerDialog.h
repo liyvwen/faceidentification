@@ -10,6 +10,8 @@
  *
  * 与"批量录入"的分工：
  *   人员管理 = 先建名单/改资料；批量录入 = 给名单里的人采脸。
+ *
+ * 界面由 PersonManagerDialog.ui 定义，控件通过 m_uiPtr->控件名 访问。
  */
 
 #pragma once
@@ -21,11 +23,10 @@
 #include "db/AttendanceDatabase.h"
 #include "db/FaceDatabase.h"
 
-class QCheckBox;
-class QLabel;
-class QLineEdit;
-class QPushButton;
-class QTableWidget;
+namespace Ui
+{
+class PersonManagerDialog;
+}
 
 /**
  * @brief 人员管理对话框
@@ -44,8 +45,10 @@ public:
                         AttendanceDatabase *attendanceDatabasePtr,
                         QWidget *parentPtr = nullptr);
 
+    ~PersonManagerDialog() override;
+
 private:
-    /** @brief 搭建界面：搜索 + 显示已停用 + 表格 + 操作按钮 */
+    /** @brief 设置表格列头、样式与信号连接（控件由 setupUi 创建） */
     void InitUi();
 
     /**
@@ -102,12 +105,7 @@ private:
 
     FaceDatabase *m_faceDatabasePtr = nullptr;          ///< 人脸库（不拥有）
     AttendanceDatabase *m_attendanceDatabasePtr = nullptr; ///< 考勤库（取班次名）
-
-    QLineEdit *m_searchEditPtr = nullptr;      ///< 搜索框
-    QCheckBox *m_showInactivePtr = nullptr;    ///< 是否显示已停用
-    QLabel *m_summaryLabelPtr = nullptr;       ///< 统计文字
-    QTableWidget *m_tablePtr = nullptr;        ///< 人员表格
-    QPushButton *m_toggleActiveButtonPtr = nullptr; ///< "停用/恢复"按钮（文字随选中状态变化）
+    Ui::PersonManagerDialog *m_uiPtr = nullptr;         ///< .ui 控件入口；析构时 delete
 
     QVector<PersonRecord> m_records;           ///< 最近一次读出的全部人员
     QHash<qint64, QString> m_shiftNames;       ///< 班次 ID → 名称

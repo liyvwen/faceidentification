@@ -5,16 +5,16 @@
 
 #include "ui/PersonEditDialog.h"
 
+#include "ui_PersonEditDialog.h"
+
 #include <QComboBox>
 #include <QDialogButtonBox>
-#include <QFormLayout>
 #include <QLineEdit>
 #include <QMessageBox>
-#include <QVBoxLayout>
 #include <QVariant>
 
 /**
- * @brief 构造：搭表单 → 填入原值 → 填班次下拉
+ * @brief 构造：setupUi → 填原值 → 填班次下拉
  *
  * 班次下拉的第 0 项固定是"默认班次"（shiftId=0）；
  * 之后按 shiftsRef 顺序添加；最后按原记录的 shiftId 选中对应项。
@@ -25,50 +25,38 @@ PersonEditDialog::PersonEditDialog(const PersonRecord &recordRef,
     : QDialog(parentPtr),
       m_record(recordRef)
 {
+    m_uiPtr = new Ui::PersonEditDialog();
+    m_uiPtr->setupUi(this);
+
     InitUi();
 
-    m_nameEditPtr->setText(recordRef.name);
-    m_employeeNoEditPtr->setText(recordRef.employeeNo);
-    m_departmentEditPtr->setText(recordRef.department);
+    m_uiPtr->nameEdit->setText(recordRef.name);
+    m_uiPtr->employeeNoEdit->setText(recordRef.employeeNo);
+    m_uiPtr->departmentEdit->setText(recordRef.department);
 
-    m_shiftComboPtr->addItem(QStringLiteral("默认班次"), QVariant::fromValue<qint64>(0));
+    m_uiPtr->shiftCombo->addItem(QStringLiteral("默认班次"), QVariant::fromValue<qint64>(0));
     for (const ShiftRecord &shiftRef : shiftsRef) {
-        m_shiftComboPtr->addItem(shiftRef.name,
-                                 QVariant::fromValue<qint64>(shiftRef.shiftId));
+        m_uiPtr->shiftCombo->addItem(shiftRef.name,
+                                     QVariant::fromValue<qint64>(shiftRef.shiftId));
     }
 
-    const int shiftIndex = m_shiftComboPtr->findData(QVariant::fromValue<qint64>(recordRef.shiftId));
-    m_shiftComboPtr->setCurrentIndex(shiftIndex >= 0 ? shiftIndex : 0);
+    const int shiftIndex =
+        m_uiPtr->shiftCombo->findData(QVariant::fromValue<qint64>(recordRef.shiftId));
+    m_uiPtr->shiftCombo->setCurrentIndex(shiftIndex >= 0 ? shiftIndex : 0);
+}
+
+PersonEditDialog::~PersonEditDialog()
+{
+    delete m_uiPtr;
 }
 
 /**
- * @brief 搭建表单 + 确定/取消按钮
+ * @brief 只连信号；控件、标题、尺寸都由 .ui 提供
  */
 void PersonEditDialog::InitUi()
 {
-    setWindowTitle(QStringLiteral("编辑人员"));
-    resize(420, 240);
-
-    auto *mainLayoutPtr = new QVBoxLayout(this);
-
-    auto *formLayoutPtr = new QFormLayout();
-    m_nameEditPtr = new QLineEdit(this);
-    m_employeeNoEditPtr = new QLineEdit(this);
-    m_departmentEditPtr = new QLineEdit(this);
-    m_shiftComboPtr = new QComboBox(this);
-
-    formLayoutPtr->addRow(QStringLiteral("姓名"), m_nameEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("工号"), m_employeeNoEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("部门"), m_departmentEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("班次"), m_shiftComboPtr);
-    mainLayoutPtr->addLayout(formLayoutPtr);
-
-    auto *buttonBoxPtr = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,
-                                              this);
-    mainLayoutPtr->addWidget(buttonBoxPtr);
-
-    connect(buttonBoxPtr, &QDialogButtonBox::accepted, this, &PersonEditDialog::accept);
-    connect(buttonBoxPtr, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(m_uiPtr->buttonBox, &QDialogButtonBox::accepted, this, &PersonEditDialog::accept);
+    connect(m_uiPtr->buttonBox, &QDialogButtonBox::rejected, this, &QDialog::reject);
 }
 
 /**
@@ -80,10 +68,10 @@ void PersonEditDialog::InitUi()
 PersonRecord PersonEditDialog::GetRecord() const
 {
     PersonRecord record = m_record;
-    record.name = m_nameEditPtr->text().trimmed();
-    record.employeeNo = m_employeeNoEditPtr->text().trimmed();
-    record.department = m_departmentEditPtr->text().trimmed();
-    record.shiftId = m_shiftComboPtr->currentData().toLongLong();
+    record.name = m_uiPtr->nameEdit->text().trimmed();
+    record.employeeNo = m_uiPtr->employeeNoEdit->text().trimmed();
+    record.department = m_uiPtr->departmentEdit->text().trimmed();
+    record.shiftId = m_uiPtr->shiftCombo->currentData().toLongLong();
     return record;
 }
 
@@ -92,9 +80,9 @@ PersonRecord PersonEditDialog::GetRecord() const
  */
 void PersonEditDialog::accept()
 {
-    if (m_nameEditPtr->text().trimmed().isEmpty()) {
+    if (m_uiPtr->nameEdit->text().trimmed().isEmpty()) {
         QMessageBox::warning(this, QStringLiteral("提示"), QStringLiteral("姓名不能为空"));
-        m_nameEditPtr->setFocus();
+        m_uiPtr->nameEdit->setFocus();
         return;
     }
     QDialog::accept();

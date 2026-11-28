@@ -5,94 +5,65 @@
 
 #include "ui/ShiftDialog.h"
 
+#include "ui_ShiftDialog.h"
+
 #include <QAbstractItemView>
-#include <QFormLayout>
-#include <QHBoxLayout>
 #include <QHeaderView>
-#include <QLineEdit>
 #include <QMessageBox>
-#include <QPushButton>
 #include <QSpinBox>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QTime>
 #include <QTimeEdit>
-#include <QVBoxLayout>
 
 #include "db/AttendanceDatabase.h"
 
 /**
- * @brief 构造
+ * @brief 构造：setupUi → 表格列头/信号 → 读表
  */
 ShiftDialog::ShiftDialog(AttendanceDatabase *databasePtr, QWidget *parentPtr)
     : QDialog(parentPtr),
       m_databasePtr(databasePtr)
 {
+    m_uiPtr = new Ui::ShiftDialog();
+    m_uiPtr->setupUi(this);
+
     InitUi();
     RefreshTable();
 }
 
+ShiftDialog::~ShiftDialog()
+{
+    delete m_uiPtr;
+}
+
 /**
- * @brief 搭建界面
+ * @brief 表格列头、只读/整行选择、信号连接
  *
  * 上方表格展示现有班次；下方表单用于新增/修改；
  * 按钮：新增 / 保存 / 删除 / 关闭。
  */
 void ShiftDialog::InitUi()
 {
-    setWindowTitle(QStringLiteral("班次管理"));
-    resize(760, 520);
+    m_uiPtr->table->setColumnCount(4);
+    m_uiPtr->table->setHorizontalHeaderLabels({QStringLiteral("班次"),
+                                               QStringLiteral("上班"),
+                                               QStringLiteral("下班"),
+                                               QStringLiteral("迟到宽限(分钟)")});
+    m_uiPtr->table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_uiPtr->table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    m_uiPtr->table->setSelectionMode(QAbstractItemView::SingleSelection);
+    m_uiPtr->table->horizontalHeader()->setStretchLastSection(true);
+    m_uiPtr->table->verticalHeader()->setVisible(false);
 
-    auto *mainLayoutPtr = new QVBoxLayout(this);
+    connect(m_uiPtr->addButton, &QPushButton::clicked, this, &ShiftDialog::Click_addButton);
+    connect(m_uiPtr->saveButton, &QPushButton::clicked, this, &ShiftDialog::Click_saveButton);
+    connect(m_uiPtr->deleteButton, &QPushButton::clicked, this, &ShiftDialog::Click_deleteButton);
+    connect(m_uiPtr->closeButton, &QPushButton::clicked, this, &QDialog::accept);
+    connect(m_uiPtr->table, &QTableWidget::itemSelectionChanged,
+            this, &ShiftDialog::LoadSelectedShift);
 
-    m_tablePtr = new QTableWidget(this);
-    m_tablePtr->setColumnCount(4);
-    m_tablePtr->setHorizontalHeaderLabels({QStringLiteral("班次"),
-                                           QStringLiteral("上班"),
-                                           QStringLiteral("下班"),
-                                           QStringLiteral("迟到宽限(分钟)")});
-    m_tablePtr->setEditTriggers(QAbstractItemView::NoEditTriggers);
-    m_tablePtr->setSelectionBehavior(QAbstractItemView::SelectRows);
-    m_tablePtr->setSelectionMode(QAbstractItemView::SingleSelection);
-    m_tablePtr->horizontalHeader()->setStretchLastSection(true);
-    m_tablePtr->verticalHeader()->setVisible(false);
-    mainLayoutPtr->addWidget(m_tablePtr, 1);
-
-    auto *formLayoutPtr = new QFormLayout();
-    m_nameEditPtr = new QLineEdit(this);
-    m_startEditPtr = new QTimeEdit(this);
-    m_startEditPtr->setDisplayFormat(QStringLiteral("HH:mm"));
-    m_endEditPtr = new QTimeEdit(this);
-    m_endEditPtr->setDisplayFormat(QStringLiteral("HH:mm"));
-    m_graceSpinPtr = new QSpinBox(this);
-    m_graceSpinPtr->setRange(0, 120);
-
-    formLayoutPtr->addRow(QStringLiteral("班次名称"), m_nameEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("上班时间"), m_startEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("下班时间"), m_endEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("迟到宽限"), m_graceSpinPtr);
-    mainLayoutPtr->addLayout(formLayoutPtr);
-
-    auto *buttonLayoutPtr = new QHBoxLayout();
-    auto *addButtonPtr = new QPushButton(QStringLiteral("新增"), this);
-    m_saveButtonPtr = new QPushButton(QStringLiteral("保存"), this);
-    m_deleteButtonPtr = new QPushButton(QStringLiteral("删除"), this);
-    auto *closeButtonPtr = new QPushButton(QStringLiteral("关闭"), this);
-
-    buttonLayoutPtr->addWidget(addButtonPtr);
-    buttonLayoutPtr->addWidget(m_saveButtonPtr);
-    buttonLayoutPtr->addWidget(m_deleteButtonPtr);
-    buttonLayoutPtr->addStretch(1);
-    buttonLayoutPtr->addWidget(closeButtonPtr);
-    mainLayoutPtr->addLayout(buttonLayoutPtr);
-
-    connect(addButtonPtr, &QPushButton::clicked, this, &ShiftDialog::Click_addButton);
-    connect(m_saveButtonPtr, &QPushButton::clicked, this, &ShiftDialog::Click_saveButton);
-    connect(m_deleteButtonPtr, &QPushButton::clicked, this, &ShiftDialog::Click_deleteButton);
-    connect(closeButtonPtr, &QPushButton::clicked, this, &QDialog::accept);
-    connect(m_tablePtr, &QTableWidget::itemSelectionChanged, this, &ShiftDialog::LoadSelectedShift);
-
-    m_deleteButtonPtr->setEnabled(false);   // 没选中时不能删
+    m_uiPtr->deleteButton->setEnabled(false);   // 没选中时不能删
 }
 
 /**
@@ -103,24 +74,24 @@ void ShiftDialog::InitUi()
 void ShiftDialog::RefreshTable()
 {
     m_selectedShiftId = -1;
-    m_deleteButtonPtr->setEnabled(false);
+    m_uiPtr->deleteButton->setEnabled(false);
 
     const QVector<ShiftRecord> shifts =
         m_databasePtr ? m_databasePtr->ListShifts() : QVector<ShiftRecord>();
 
-    m_tablePtr->setRowCount(shifts.size());
+    m_uiPtr->table->setRowCount(shifts.size());
     for (int rowIndex = 0; rowIndex < shifts.size(); ++rowIndex) {
         const ShiftRecord &shiftRef = shifts.at(rowIndex);
-        m_tablePtr->setItem(rowIndex, 0, new QTableWidgetItem(shiftRef.name));
-        m_tablePtr->setItem(rowIndex, 1, new QTableWidgetItem(shiftRef.workStart));
-        m_tablePtr->setItem(rowIndex, 2, new QTableWidgetItem(shiftRef.workEnd));
-        m_tablePtr->setItem(rowIndex, 3,
-                            new QTableWidgetItem(QString::number(shiftRef.lateGraceMinutes)));
+        m_uiPtr->table->setItem(rowIndex, 0, new QTableWidgetItem(shiftRef.name));
+        m_uiPtr->table->setItem(rowIndex, 1, new QTableWidgetItem(shiftRef.workStart));
+        m_uiPtr->table->setItem(rowIndex, 2, new QTableWidgetItem(shiftRef.workEnd));
+        m_uiPtr->table->setItem(rowIndex, 3,
+                                new QTableWidgetItem(QString::number(shiftRef.lateGraceMinutes)));
 
         // 把班次 ID 挂在第一列
-        m_tablePtr->item(rowIndex, 0)->setData(Qt::UserRole, shiftRef.shiftId);
+        m_uiPtr->table->item(rowIndex, 0)->setData(Qt::UserRole, shiftRef.shiftId);
     }
-    m_tablePtr->resizeColumnsToContents();
+    m_uiPtr->table->resizeColumnsToContents();
 }
 
 /**
@@ -130,32 +101,32 @@ void ShiftDialog::RefreshTable()
  */
 void ShiftDialog::LoadSelectedShift()
 {
-    const QList<QTableWidgetItem *> selectedItems = m_tablePtr->selectedItems();
+    const QList<QTableWidgetItem *> selectedItems = m_uiPtr->table->selectedItems();
     if (selectedItems.isEmpty()) {
         return;
     }
 
     const int rowIndex = selectedItems.first()->row();
-    QTableWidgetItem *idItemPtr = m_tablePtr->item(rowIndex, 0);
+    QTableWidgetItem *idItemPtr = m_uiPtr->table->item(rowIndex, 0);
     if (!idItemPtr) {
         return;
     }
 
     m_selectedShiftId = idItemPtr->data(Qt::UserRole).toLongLong();
-    m_nameEditPtr->setText(m_tablePtr->item(rowIndex, 0)->text());
+    m_uiPtr->nameEdit->setText(m_uiPtr->table->item(rowIndex, 0)->text());
 
     const QTime startTime =
-        QTime::fromString(m_tablePtr->item(rowIndex, 1)->text(), QStringLiteral("HH:mm"));
+        QTime::fromString(m_uiPtr->table->item(rowIndex, 1)->text(), QStringLiteral("HH:mm"));
     if (startTime.isValid()) {
-        m_startEditPtr->setTime(startTime);
+        m_uiPtr->startEdit->setTime(startTime);
     }
     const QTime endTime =
-        QTime::fromString(m_tablePtr->item(rowIndex, 2)->text(), QStringLiteral("HH:mm"));
+        QTime::fromString(m_uiPtr->table->item(rowIndex, 2)->text(), QStringLiteral("HH:mm"));
     if (endTime.isValid()) {
-        m_endEditPtr->setTime(endTime);
+        m_uiPtr->endEdit->setTime(endTime);
     }
-    m_graceSpinPtr->setValue(m_tablePtr->item(rowIndex, 3)->text().toInt());
-    m_deleteButtonPtr->setEnabled(m_selectedShiftId > 0);
+    m_uiPtr->graceSpin->setValue(m_uiPtr->table->item(rowIndex, 3)->text().toInt());
+    m_uiPtr->deleteButton->setEnabled(m_selectedShiftId > 0);
 }
 
 /**
@@ -166,13 +137,13 @@ void ShiftDialog::LoadSelectedShift()
 void ShiftDialog::Click_addButton()
 {
     m_selectedShiftId = -1;
-    m_tablePtr->clearSelection();
-    m_nameEditPtr->clear();
-    m_nameEditPtr->setFocus();
-    m_startEditPtr->setTime(QTime(9, 0));
-    m_endEditPtr->setTime(QTime(18, 0));
-    m_graceSpinPtr->setValue(5);
-    m_deleteButtonPtr->setEnabled(false);
+    m_uiPtr->table->clearSelection();
+    m_uiPtr->nameEdit->clear();
+    m_uiPtr->nameEdit->setFocus();
+    m_uiPtr->startEdit->setTime(QTime(9, 0));
+    m_uiPtr->endEdit->setTime(QTime(18, 0));
+    m_uiPtr->graceSpin->setValue(5);
+    m_uiPtr->deleteButton->setEnabled(false);
 }
 
 /**
@@ -187,7 +158,7 @@ void ShiftDialog::Click_saveButton()
         return;
     }
 
-    const QString name = m_nameEditPtr->text().trimmed();
+    const QString name = m_uiPtr->nameEdit->text().trimmed();
     if (name.isEmpty()) {
         QMessageBox::warning(this, QStringLiteral("提示"), QStringLiteral("请填写班次名称"));
         return;
@@ -195,9 +166,9 @@ void ShiftDialog::Click_saveButton()
 
     ShiftRecord record;
     record.name = name;
-    record.workStart = m_startEditPtr->time().toString(QStringLiteral("HH:mm"));
-    record.workEnd = m_endEditPtr->time().toString(QStringLiteral("HH:mm"));
-    record.lateGraceMinutes = m_graceSpinPtr->value();
+    record.workStart = m_uiPtr->startEdit->time().toString(QStringLiteral("HH:mm"));
+    record.workEnd = m_uiPtr->endEdit->time().toString(QStringLiteral("HH:mm"));
+    record.lateGraceMinutes = m_uiPtr->graceSpin->value();
 
     bool isSuccess = false;
     if (m_selectedShiftId > 0) {

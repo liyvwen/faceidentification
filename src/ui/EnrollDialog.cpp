@@ -9,16 +9,15 @@
 
 #include "ui/EnrollDialog.h"
 
+#include "ui_EnrollDialog.h"
+
 #include <QDateTime>
 #include <QDebug>
 #include <QFileInfo>
-#include <QFormLayout>
-#include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
-#include <QVBoxLayout>
 
 #include <opencv2/imgproc.hpp>
 
@@ -44,6 +43,9 @@ EnrollDialog::EnrollDialog(FaceDatabase *databasePtr, QWidget *parentPtr)
     : QDialog(parentPtr),
       m_databasePtr(databasePtr)
 {
+    m_uiPtr = new Ui::EnrollDialog();
+    m_uiPtr->setupUi(this);
+
     InitUi();
 
     const ModelConfig &modelConfigRef = AppConfig::Instance().GetModel();
@@ -65,89 +67,45 @@ EnrollDialog::EnrollDialog(FaceDatabase *databasePtr, QWidget *parentPtr)
     }
 
     if (!m_isModelLoaded) {
-        m_hintLabelPtr->setText(QStringLiteral("特征模型未加载：%1").arg(modelPath));
-        m_captureButtonPtr->setEnabled(false);
+        m_uiPtr->hintLabel->setText(QStringLiteral("特征模型未加载：%1").arg(modelPath));
+        m_uiPtr->captureButton->setEnabled(false);
     } else if (livenessConfigRef.isEnabled && !m_isLivenessEnabled) {
-        m_hintLabelPtr->setText(
+        m_uiPtr->hintLabel->setText(
             QStringLiteral("活体模型未加载，无法录入：%1")
                 .arg(AppConfig::Instance().ResolvePath(livenessConfigRef.modelPath)));
-        m_captureButtonPtr->setEnabled(false);
+        m_uiPtr->captureButton->setEnabled(false);
     } else {
         m_isReady = true;
-        m_hintLabelPtr->setText(QStringLiteral("请正对摄像头，点击「采集样本」"));
+        m_uiPtr->hintLabel->setText(QStringLiteral("请正对摄像头，点击「采集样本」"));
     }
 
     UpdateSampleLabel();
-    m_removeButtonPtr->setEnabled(false);
-    m_saveButtonPtr->setEnabled(false);
+    m_uiPtr->removeButton->setEnabled(false);
+    m_uiPtr->saveButton->setEnabled(false);
 }
 
-EnrollDialog::~EnrollDialog() = default;
+EnrollDialog::~EnrollDialog()
+{
+    delete m_uiPtr;
+}
 
 /**
- * @brief 搭建界面
+ * @brief 提示样式与信号连接
  *
  * 上半部分：预览画布；中间：姓名/工号/部门表单；
  * 下面一行：样本计数 + 提示文字；底部：采集/删除/保存/取消。
  */
 void EnrollDialog::InitUi()
 {
-    setWindowTitle(QStringLiteral("人员录入"));
-    resize(900, 760);
+    m_uiPtr->hintLabel->setStyleSheet(QStringLiteral("color:#c8c8c8;"));
 
-    auto *mainLayoutPtr = new QVBoxLayout(this);
-    mainLayoutPtr->setContentsMargins(12, 12, 12, 12);
-    mainLayoutPtr->setSpacing(10);
-
-    m_previewCanvasPtr = new VideoCanvas(this);
-    m_previewCanvasPtr->setMinimumHeight(420);
-    mainLayoutPtr->addWidget(m_previewCanvasPtr, 1);
-
-    auto *formLayoutPtr = new QFormLayout();
-    m_nameEditPtr = new QLineEdit(this);
-    m_nameEditPtr->setPlaceholderText(QStringLiteral("必填"));
-    m_employeeNoEditPtr = new QLineEdit(this);
-    m_departmentEditPtr = new QLineEdit(this);
-    formLayoutPtr->addRow(QStringLiteral("姓名"), m_nameEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("工号"), m_employeeNoEditPtr);
-    formLayoutPtr->addRow(QStringLiteral("部门"), m_departmentEditPtr);
-    mainLayoutPtr->addLayout(formLayoutPtr);
-
-    auto *infoLayoutPtr = new QHBoxLayout();
-    m_sampleLabelPtr = new QLabel(this);
-    m_hintLabelPtr = new QLabel(this);
-    m_hintLabelPtr->setStyleSheet(QStringLiteral("color:#c8c8c8;"));
-    m_hintLabelPtr->setWordWrap(true);
-    infoLayoutPtr->addWidget(m_sampleLabelPtr);
-    infoLayoutPtr->addWidget(m_hintLabelPtr, 1);
-    mainLayoutPtr->addLayout(infoLayoutPtr);
-
-    auto *buttonLayoutPtr = new QHBoxLayout();
-    m_captureButtonPtr = new QPushButton(QStringLiteral("采集样本"), this);
-    m_removeButtonPtr = new QPushButton(QStringLiteral("删除最后一张"), this);
-    auto *saveButtonPtr = new QPushButton(QStringLiteral("保存"), this);
-    auto *cancelButtonPtr = new QPushButton(QStringLiteral("取消"), this);
-
-    m_captureButtonPtr->setMinimumHeight(36);
-    saveButtonPtr->setMinimumHeight(36);
-    cancelButtonPtr->setMinimumHeight(36);
-
-    buttonLayoutPtr->addWidget(m_captureButtonPtr);
-    buttonLayoutPtr->addWidget(m_removeButtonPtr);
-    buttonLayoutPtr->addStretch(1);
-    buttonLayoutPtr->addWidget(saveButtonPtr);
-    buttonLayoutPtr->addWidget(cancelButtonPtr);
-    mainLayoutPtr->addLayout(buttonLayoutPtr);
-
-    m_saveButtonPtr = saveButtonPtr;
-
-    connect(m_captureButtonPtr, &QPushButton::clicked,
+    connect(m_uiPtr->captureButton, &QPushButton::clicked,
             this, &EnrollDialog::Click_captureSampleButton);
-    connect(m_removeButtonPtr, &QPushButton::clicked,
+    connect(m_uiPtr->removeButton, &QPushButton::clicked,
             this, &EnrollDialog::Click_removeSampleButton);
-    connect(m_saveButtonPtr, &QPushButton::clicked,
+    connect(m_uiPtr->saveButton, &QPushButton::clicked,
             this, &EnrollDialog::Click_saveButton);
-    connect(cancelButtonPtr, &QPushButton::clicked,
+    connect(m_uiPtr->cancelButton, &QPushButton::clicked,
             this, &EnrollDialog::Click_cancelButton);
 }
 
@@ -161,9 +119,9 @@ void EnrollDialog::UpdateFrame(QImage image)
     m_frame = image;
     if (!m_hasPreviewFrame) {
         m_hasPreviewFrame = true;
-        m_previewCanvasPtr->SetStatusText(QString());
+        m_uiPtr->previewCanvas->SetStatusText(QString());
     }
-    m_previewCanvasPtr->UpdateFrame(image);
+    m_uiPtr->previewCanvas->UpdateFrame(image);
 }
 
 /**
@@ -174,7 +132,7 @@ void EnrollDialog::UpdateFrame(QImage image)
 void EnrollDialog::UpdateResults(const DetectionResult &resultRef)
 {
     m_result = resultRef;
-    m_previewCanvasPtr->SetResults(resultRef);
+    m_uiPtr->previewCanvas->SetResults(resultRef);
     UpdateHint();
 }
 
@@ -205,7 +163,7 @@ void EnrollDialog::UpdateHint()
 
     const FaceResult *facePtr = PickPrimaryFace();
     if (!facePtr) {
-        m_hintLabelPtr->setText(QStringLiteral("未检测到人脸，请正对摄像头"));
+        m_uiPtr->hintLabel->setText(QStringLiteral("未检测到人脸，请正对摄像头"));
         return;
     }
     if (m_frame.isNull()) {
@@ -221,7 +179,7 @@ void EnrollDialog::UpdateHint()
     const QualityResult quality = EvaluateFaceQuality(
         frame, facePtr->box, configRef.minFaceWidth, configRef.minBlurScore);
     if (!quality.isUsable) {
-        m_hintLabelPtr->setText(quality.reason);
+        m_uiPtr->hintLabel->setText(quality.reason);
         return;
     }
 
@@ -237,7 +195,7 @@ void EnrollDialog::UpdateHint()
             hintText += QStringLiteral("，活体检测失败");
         }
     }
-    m_hintLabelPtr->setText(hintText);
+    m_uiPtr->hintLabel->setText(hintText);
 }
 
 /**
@@ -245,7 +203,7 @@ void EnrollDialog::UpdateHint()
  */
 void EnrollDialog::ShowHint(const QString &textRef, int holdMs)
 {
-    m_hintLabelPtr->setText(textRef);
+    m_uiPtr->hintLabel->setText(textRef);
     m_hintLockUntilMs = QDateTime::currentMSecsSinceEpoch() + holdMs;
 }
 
@@ -255,7 +213,7 @@ void EnrollDialog::ShowHint(const QString &textRef, int holdMs)
 void EnrollDialog::UpdateSampleLabel()
 {
     const EnrollConfig &configRef = AppConfig::Instance().GetEnroll();
-    m_sampleLabelPtr->setText(
+    m_uiPtr->sampleLabel->setText(
         QStringLiteral("样本 %1/%2").arg(m_features.size()).arg(configRef.maxSamples));
 }
 
@@ -338,9 +296,9 @@ void EnrollDialog::Click_captureSampleButton()
     UpdateSampleLabel();
 
     ShowHint(QStringLiteral("已采集第 %1 张").arg(m_features.size()), 2000);
-    m_captureButtonPtr->setEnabled(static_cast<int>(m_features.size()) < configRef.maxSamples);
-    m_removeButtonPtr->setEnabled(!m_features.empty());
-    m_saveButtonPtr->setEnabled(!m_features.empty());
+    m_uiPtr->captureButton->setEnabled(static_cast<int>(m_features.size()) < configRef.maxSamples);
+    m_uiPtr->removeButton->setEnabled(!m_features.empty());
+    m_uiPtr->saveButton->setEnabled(!m_features.empty());
 }
 
 /**
@@ -354,10 +312,10 @@ void EnrollDialog::Click_removeSampleButton()
 
     m_features.pop_back();
     UpdateSampleLabel();
-    m_captureButtonPtr->setEnabled(true);
-    m_removeButtonPtr->setEnabled(!m_features.empty());
-    m_saveButtonPtr->setEnabled(!m_features.empty());
-    m_hintLabelPtr->setText(QStringLiteral("已删除最后一张样本"));
+    m_uiPtr->captureButton->setEnabled(true);
+    m_uiPtr->removeButton->setEnabled(!m_features.empty());
+    m_uiPtr->saveButton->setEnabled(!m_features.empty());
+    m_uiPtr->hintLabel->setText(QStringLiteral("已删除最后一张样本"));
     m_hintLockUntilMs = QDateTime::currentMSecsSinceEpoch() + 2000;
 }
 
@@ -370,10 +328,10 @@ void EnrollDialog::Click_removeSampleButton()
  */
 void EnrollDialog::Click_saveButton()
 {
-    const QString name = m_nameEditPtr->text().trimmed();
+    const QString name = m_uiPtr->nameEdit->text().trimmed();
     if (name.isEmpty()) {
         QMessageBox::warning(this, QStringLiteral("提示"), QStringLiteral("请填写姓名"));
-        m_nameEditPtr->setFocus();
+        m_uiPtr->nameEdit->setFocus();
         return;
     }
     if (m_features.empty()) {
@@ -416,8 +374,8 @@ void EnrollDialog::Click_saveButton()
 
     PersonInfo person;
     person.name = name;
-    person.employeeNo = m_employeeNoEditPtr->text().trimmed();
-    person.department = m_departmentEditPtr->text().trimmed();
+    person.employeeNo = m_uiPtr->employeeNoEdit->text().trimmed();
+    person.department = m_uiPtr->departmentEdit->text().trimmed();
 
     const qint64 personId = m_databasePtr->AddPerson(person, m_features, 0.0f);
     if (personId < 0) {

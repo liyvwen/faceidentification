@@ -8,6 +8,9 @@
  * 2) 新建模式：不选名单，直接填姓名/工号，保存后工号末位自动 +1，可以连续录入。
  *
  * 质量检查、活体检查、查重规则与单人录入完全一致，区别只在"保存后做什么"。
+ *
+ * 界面由 BatchEnrollDialog.ui 定义（左右分栏 + 提升的 VideoCanvas），
+ * 控件通过 m_uiPtr->控件名 访问。
  */
 
 #pragma once
@@ -25,12 +28,10 @@
 #include "infer/FaceTypes.h"
 #include "infer/LivenessDetector.h"
 
-class QCheckBox;
-class QLabel;
-class QLineEdit;
-class QPushButton;
-class QTableWidget;
-class VideoCanvas;
+namespace Ui
+{
+class BatchEnrollDialog;
+}
 
 /**
  * @brief 批量录入对话框
@@ -60,7 +61,7 @@ public:
     void UpdateResults(const DetectionResult &resultRef);
 
 private:
-    /** @brief 搭建界面：左侧名单 + 右侧预览/表单/按钮 */
+    /** @brief 设置表格列头、样式、分栏比例与信号连接（控件由 setupUi 创建） */
     void InitUi();
 
     /**
@@ -131,19 +132,7 @@ private:
     LivenessDetector m_livenessDetector;    ///< 本窗口自己的活体检测器
     bool m_isReady = false;                 ///< 模型是否齐备、能否采集
 
-    VideoCanvas *m_previewCanvasPtr = nullptr;  ///< 预览画布
-    QLineEdit *m_searchEditPtr = nullptr;       ///< 名单搜索框
-    QCheckBox *m_onlyPendingPtr = nullptr;      ///< "只看未录入"复选框
-    QTableWidget *m_rosterTablePtr = nullptr;   ///< 名单表格
-    QLabel *m_rosterSummaryPtr = nullptr;       ///< 名单统计（共/待录入/显示）
-    QLabel *m_selectedLabelPtr = nullptr;       ///< 当前模式/选中人员
-    QLineEdit *m_nameEditPtr = nullptr;         ///< 姓名
-    QLineEdit *m_employeeNoEditPtr = nullptr;   ///< 工号
-    QLineEdit *m_departmentEditPtr = nullptr;   ///< 部门
-    QLabel *m_sampleLabelPtr = nullptr;         ///< "样本 x/5"
-    QLabel *m_hintLabelPtr = nullptr;           ///< 提示
-    QPushButton *m_captureButtonPtr = nullptr;  ///< "采集样本"
-    QPushButton *m_saveButtonPtr = nullptr;     ///< "保存并下一位"
+    Ui::BatchEnrollDialog *m_uiPtr = nullptr; ///< .ui 控件入口；析构时 delete
 
     QImage m_frame;                     ///< 最近一帧画面
     DetectionResult m_result;           ///< 最近一帧检测结果

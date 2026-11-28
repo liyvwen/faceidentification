@@ -10,6 +10,9 @@
  * 为什么录入窗口自己加载模型？
  * 推理线程里的模型实例不能跨线程使用；录入要在 GUI 线程里再做一次
  * 特征提取和活体判断，所以这里各持一份。
+ *
+ * 界面由 EnrollDialog.ui 定义（预览画布为提升的 VideoCanvas），
+ * 控件通过 m_uiPtr->控件名 访问。
  */
 
 #pragma once
@@ -26,10 +29,11 @@
 #include "infer/LivenessDetector.h"
 
 class FaceDatabase;
-class QLabel;
-class QLineEdit;
-class QPushButton;
-class VideoCanvas;
+
+namespace Ui
+{
+class EnrollDialog;
+}
 
 /**
  * @brief 人员录入对话框
@@ -60,7 +64,7 @@ public:
     void UpdateResults(const DetectionResult &resultRef);
 
 private:
-    /** @brief 搭建界面：预览画布 + 姓名/工号/部门 + 提示 + 按钮 */
+    /** @brief 提示样式与信号连接（控件由 setupUi 创建） */
     void InitUi();
 
     /**
@@ -109,15 +113,7 @@ private:
     bool m_isReady = false;                 ///< 是否可以开始采集（模型齐备）
     bool m_hasPreviewFrame = false;         ///< 是否收到过第一帧
 
-    VideoCanvas *m_previewCanvasPtr = nullptr;  ///< 预览画布
-    QLineEdit *m_nameEditPtr = nullptr;         ///< 姓名输入框
-    QLineEdit *m_employeeNoEditPtr = nullptr;   ///< 工号输入框
-    QLineEdit *m_departmentEditPtr = nullptr;   ///< 部门输入框
-    QLabel *m_sampleLabelPtr = nullptr;         ///< "样本 x/5"
-    QLabel *m_hintLabelPtr = nullptr;           ///< 质量/操作提示
-    QPushButton *m_captureButtonPtr = nullptr;  ///< "采集样本"
-    QPushButton *m_removeButtonPtr = nullptr;   ///< "删除最后一张"
-    QPushButton *m_saveButtonPtr = nullptr;     ///< "保存"
+    Ui::EnrollDialog *m_uiPtr = nullptr;    ///< .ui 控件入口；析构时 delete
 
     QImage m_frame;                     ///< 最近一帧画面
     DetectionResult m_result;           ///< 最近一帧检测结果
